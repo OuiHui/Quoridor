@@ -462,6 +462,7 @@ class MCTSNode {
         this.children = new Map(); // actionIdx -> MCTSNode
         this.N = 0;   // Visit count
         this.W = 0.0; // Total value
+        this.vLoss = 0;
     }
 
     get Q() {
@@ -648,8 +649,8 @@ function findMatchingNodeInTree(oldRoot, targetState) {
     return null;
 }
 
-// Expand an MCTS node using neural network policy with prior-first wall candidate filtering
-function expandNodeWithPolicy(node, policy, isOpeningCheck = false) {
+// Expand an MCTS node using neural network policy with legal-first normalization and wall candidate filtering
+function expandNodeWithPolicy(node, policy, isRoot = false) {
     if (node.children.size > 0) return;
 
     const actionPairs = [];
@@ -662,39 +663,55 @@ function expandNodeWithPolicy(node, policy, isOpeningCheck = false) {
     for (const m of pawnMoves) {
         const action = { type: 'move', to: m };
         const idx = mapActionToIndexPerspective(action, node.state.turn, node.state.p1Pos, node.state.p2Pos);
-        let p = policy[idx] || 0.0;
-        if (idx >= 4 && idx <= 11) p = Math.max(p, 0.10);
+        const p = policy[idx] || 0.0;
         actionPairs.push({ action, idx, priorProb: p });
     }
 
-    // 2. Wall moves (validated lazily in order of descending policy prior)
+    // 2. Wall moves (validate in descending policy order up to top 32 legal walls)
     const wallsLeft = isP1 ? node.state.p1Walls : node.state.p2Walls;
     if (wallsLeft > 0) {
         const candidateWalls = [];
         for (let idx = 12; idx < 140; idx++) {
-            const p = policy[idx] || 0.0;
-            if (p >= 0.005) {
-                candidateWalls.push({ idx, p });
-            }
+            candidateWalls.push({ idx, p: policy[idx] || 0.0 });
         }
         candidateWalls.sort((a, b) => b.p - a.p);
-        const topWalls = candidateWalls.slice(0, 32);
 
         const p1Path = findShortestPath(node.state.p1Pos.x, node.state.p1Pos.y, 8, node.state.hWalls, node.state.vWalls, node.state.p2Pos) || [];
         const p2Path = findShortestPath(node.state.p2Pos.x, node.state.p2Pos.y, 0, node.state.hWalls, node.state.vWalls, node.state.p1Pos) || [];
 
-        for (const { idx, p } of topWalls) {
+        let validWallCount = 0;
+        for (const { idx, p } of candidateWalls) {
             const action = mapIndexToActionPerspective(idx, node.state.turn, node.state.p1Pos, node.state.p2Pos);
             if (action && action.type === 'wall') {
                 if (validateWallPlacementFast(action.x, action.y, action.wallType, node.state.p1Pos, node.state.p2Pos, node.state.hWalls, node.state.vWalls, p1Path, p2Path)) {
                     actionPairs.push({ action, idx, priorProb: p });
+                    validWallCount++;
+                    if (validWallCount >= 32) break;
                 }
             }
         }
     }
 
-    // Opening pawn prior floor check (plies 0-3 and 0 walls placed)
-    if (isOpeningCheck) {
+    if (actionPairs.length === 0) return;
+
+    // Normalize over legal actions first (matching C++ MCTS) before applying root heuristics
+    let legalSum = 0.0;
+    for (const pair of actionPairs) legalSum += pair.priorProb;
+    if (legalSum > 1e-8) {
+        for (const pair of actionPairs) pair.priorProb /= legalSum;
+    } else {
+        const uniform = 1.0 / actionPairs.length;
+        for (const pair of actionPairs) pair.priorProb = uniform;
+    }
+
+    if (isRoot) {
+        for (const pair of actionPairs) {
+            if (pair.idx >= 4 && pair.idx <= 11) {
+                pair.priorProb = Math.max(pair.priorProb, 0.10);
+            }
+        }
+
+        // Opening pawn prior floor check (plies 0-3 and 0 walls placed)
         let wallCount = 0;
         for (let i = 0; i < 64; i++) {
             if (node.state.hWalls[i]) wallCount++;
@@ -741,8 +758,6 @@ function expandNodeWithPolicy(node, policy, isOpeningCheck = false) {
         }
     }
 
-    if (actionPairs.length === 0) return;
-
     let policySum = 0.0;
     for (const pair of actionPairs) policySum += pair.priorProb;
 
@@ -758,12 +773,28 @@ function revertVirtualLossAndBackprop(path, leafValue) {
     let tempValue = leafValue;
     for (let i = path.length - 1; i >= 0; i--) {
         const curr = path[i];
-        curr.W += (1.0 + tempValue);
+        curr.vLoss = Math.max(0, curr.vLoss - 1);
+        curr.N += 1;
+        curr.W += tempValue;
         tempValue = -tempValue;
     }
 }
 
-// MONTE CARLO TREE SEARCH GUIDED BY NEURAL NETWORK OR HEURISTIC FALLBACK
+function getChildEffectiveVisits(child, historySet) {
+    let effVisits = child.N;
+    if (historySet && child.state) {
+        const { hash: childHash } = getCanonicalStateHash(
+            child.state.p1Pos, child.state.p2Pos, child.state.hWalls, child.state.vWalls,
+            child.state.p1Walls, child.state.p2Walls, child.state.turn === 1
+        );
+        if (historySet.has(childHash.toString())) {
+            effVisits *= 0.10;
+        }
+    }
+    return effVisits;
+}
+
+// MONTE CARLO TREE SEARCH GUIDED BY NEURAL NETWORK
 export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, turn, numSimulations = 128, modelSession = null, historyHashes = null, advanceTree = true) {
     const rootState = {
         p1Pos: { ...p1Pos },
@@ -775,6 +806,21 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
         turn
     };
 
+    if (checkGameOver(rootState) !== 0) return null;
+
+    // Immediate 1-step goal win short-circuit (runs even on reused subtrees)
+    {
+        const isP1 = rootState.turn === 1;
+        const myPos = isP1 ? rootState.p1Pos : rootState.p2Pos;
+        const oppPos = isP1 ? rootState.p2Pos : rootState.p1Pos;
+        const pawnMoves = getValidPawnMoves(myPos.x, myPos.y, oppPos.x, oppPos.y, rootState.hWalls, rootState.vWalls);
+        for (const m of pawnMoves) {
+            if ((isP1 && m.y === 8) || (!isP1 && m.y === 0)) {
+                return { type: 'move', to: m };
+            }
+        }
+    }
+
     // Subtree reuse: search existing tree for a node matching the target rootState
     let root = findMatchingNodeInTree(activeMCTSRoot, rootState);
     if (!root) {
@@ -785,25 +831,11 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
 
     const cPuct = 1.4;
     const cFpu = 0.20;
-    const PRUNING_THRESHOLD = 0.005;
-    const isGumbel = numSimulations <= 128;
+    const isGumbel = false;
     const gumbelCandidates = [];
 
     // Ensure root is expanded
     if (root.isLeaf()) {
-        const rootGameOver = checkGameOver(root.state);
-        if (rootGameOver !== 0) return null;
-
-        // Immediate 1-step goal win short-circuit
-        const isP1 = root.state.turn === 1;
-        const myPos = isP1 ? root.state.p1Pos : root.state.p2Pos;
-        const oppPos = isP1 ? root.state.p2Pos : root.state.p1Pos;
-        const pawnMoves = getValidPawnMoves(myPos.x, myPos.y, oppPos.x, oppPos.y, root.state.hWalls, root.state.vWalls);
-        for (const m of pawnMoves) {
-            if ((isP1 && m.y === 8) || (!isP1 && m.y === 0)) {
-                return { type: 'move', to: m };
-            }
-        }
 
         const { hash: rootHash, isMirrored: rootMirr } = getCanonicalStateHash(
             root.state.p1Pos, root.state.p2Pos,
@@ -862,7 +894,7 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
         backpropagate(root, rootValue);
     }
 
-    const historySet = (historyHashes && historyHashes.length > 0) ? new Set(historyHashes) : null;
+    const historySet = (historyHashes && historyHashes.length > 0) ? new Set(historyHashes.map(String)) : null;
 
     // Initialize Gumbel AlphaZero candidates (Top-16 sampling)
     if (isGumbel && root.children.size > 0) {
@@ -876,7 +908,7 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                     child.state.p1Pos, child.state.p2Pos, child.state.hWalls, child.state.vWalls,
                     child.state.p1Walls, child.state.p2Walls, child.state.turn === 1
                 );
-                if (historySet.has(childHash)) {
+                if (historySet.has(childHash.toString())) {
                     score -= 20.0;
                 }
             }
@@ -931,14 +963,14 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                                     childA.state.p1Pos, childA.state.p2Pos, childA.state.hWalls, childA.state.vWalls,
                                     childA.state.p1Walls, childA.state.p2Walls, childA.state.turn === 1
                                 );
-                                if (historySet.has(hashA)) scoreA -= 20.0;
+                                if (historySet.has(hashA.toString())) scoreA -= 20.0;
                             }
                             if (childB && childB.state) {
                                 const { hash: hashB } = getCanonicalStateHash(
                                     childB.state.p1Pos, childB.state.p2Pos, childB.state.hWalls, childB.state.vWalls,
                                     childB.state.p1Walls, childB.state.p2Walls, childB.state.turn === 1
                                 );
-                                if (historySet.has(hashB)) scoreB -= 20.0;
+                                if (historySet.has(hashB.toString())) scoreB -= 20.0;
                             }
                         }
                         return scoreB - scoreA;
@@ -964,8 +996,7 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
         for (let b = 0; b < currentBatchSize; b++) {
             let node = root;
             const path = [root];
-            root.N += 1;
-            root.W -= 1.0;
+            root.vLoss += 1;
 
             // 1. SELECTION
             while (!node.isLeaf()) {
@@ -980,9 +1011,10 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                             if (!cand.active) continue;
                             const child = root.children.get(cand.idx);
                             if (child) {
+                                const effN = child.N + child.vLoss;
                                 const perturbed = Math.log(Math.max(1e-8, cand.prior)) + cand.gumbel;
-                                if (child.N < minVisits || (child.N === minVisits && perturbed > bestPerturbed)) {
-                                    minVisits = child.N;
+                                if (effN < minVisits || (effN === minVisits && perturbed > bestPerturbed)) {
+                                    minVisits = effN;
                                     bestPerturbed = perturbed;
                                     bestChild = child;
                                 }
@@ -991,15 +1023,16 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                     } else {
                         // KataGo Forced Playouts at root node
                         const kForced = 2.0;
-                        const sqrtRootN = Math.sqrt(Math.max(1, root.N));
+                        const sqrtRootN = Math.sqrt(Math.max(1, root.N + root.vLoss));
                         let maxDeficit = 0;
                         for (const child of root.children.values()) {
                             let nForced = Math.floor(kForced * child.prior * sqrtRootN);
                             if (child.actionIdx >= 4 && child.actionIdx <= 11) {
                                 nForced = Math.max(nForced, 2);
                             }
-                            if (child.N < nForced) {
-                                const deficit = nForced - child.N;
+                            const effN = child.N + child.vLoss;
+                            if (effN < nForced) {
+                                const deficit = nForced - effN;
                                 if (deficit > maxDeficit) {
                                     maxDeficit = deficit;
                                     bestChild = child;
@@ -1010,23 +1043,15 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                 }
 
                 if (!bestChild) {
-                    if (isGumbel) {
-                        const totalN = node.N;
-                        for (const child of node.children.values()) {
-                            const score = child.prior - (child.N / (1 + totalN));
-                            if (score > bestScore) {
-                                bestScore = score;
-                                bestChild = child;
-                            }
-                        }
-                    } else {
-                        for (const child of node.children.values()) {
-                            const qScore = child.N > 0 ? -child.Q : (node.Q - cFpu);
-                            const uScore = qScore + cPuct * child.prior * (Math.sqrt(node.N) / (1 + child.N));
-                            if (uScore > bestScore) {
-                                bestScore = uScore;
-                                bestChild = child;
-                            }
+                    const totalParentN = node.N + node.vLoss;
+                    const sqrtParentN = Math.sqrt(Math.max(1, totalParentN));
+                    for (const child of node.children.values()) {
+                        const effN = child.N + child.vLoss;
+                        const qScore = effN > 0 ? -((child.W + child.vLoss) / effN) : (node.Q - cFpu);
+                        const uScore = qScore + cPuct * child.prior * (sqrtParentN / (1 + effN));
+                        if (uScore > bestScore) {
+                            bestScore = uScore;
+                            bestChild = child;
                         }
                     }
                 }
@@ -1034,8 +1059,7 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                 if (!bestChild) break;
                 node = bestChild;
                 path.push(node);
-                node.N += 1;
-                node.W -= 1.0;
+                node.vLoss += 1;
             }
 
             // Check terminal state
@@ -1134,15 +1158,16 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
         sim += currentBatchSize;
 
         // Dynamic early stopping for non-Gumbel
-        if (!isGumbel && sim >= 15 && root.children.size > 1) {
+        if (!isGumbel && sim >= Math.max(15, Math.floor(numSimulations / 2)) && root.children.size > 1) {
             let maxVisits = -1;
             let secondMaxVisits = -1;
             for (const child of root.children.values()) {
-                if (child.N > maxVisits) {
+                const effN = getChildEffectiveVisits(child, historySet);
+                if (effN > maxVisits) {
                     secondMaxVisits = maxVisits;
-                    maxVisits = child.N;
-                } else if (child.N > secondMaxVisits) {
-                    secondMaxVisits = child.N;
+                    maxVisits = effN;
+                } else if (effN > secondMaxVisits) {
+                    secondMaxVisits = effN;
                 }
             }
             const remainingSims = numSimulations - sim;
@@ -1175,10 +1200,10 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
                         child.state.p1Pos, child.state.p2Pos, child.state.hWalls, child.state.vWalls,
                         child.state.p1Walls, child.state.p2Walls, child.state.turn === 1
                     );
-                    if (historySet.has(childHash)) {
+                    if (historySet.has(childHash.toString())) {
                         score -= 20.0;
                         qVal -= 0.35;
-                        effVisits *= 0.65;
+                        effVisits *= 0.10;
                     }
                 }
                 if (effVisits > maxVisits || (effVisits === maxVisits && score > bestScore)) {
@@ -1192,16 +1217,7 @@ export async function runMCTS(p1Pos, p2Pos, hWalls, vWalls, p1Walls, p2Walls, tu
     if (bestActionIdx === -1) {
         let maxEffectiveVisits = -1;
         for (const [idx, child] of root.children.entries()) {
-            let effVisits = child.N;
-            if (historySet && child.state) {
-                const { hash: childHash } = getCanonicalStateHash(
-                    child.state.p1Pos, child.state.p2Pos, child.state.hWalls, child.state.vWalls,
-                    child.state.p1Walls, child.state.p2Walls, child.state.turn === 1
-                );
-                if (historySet.has(childHash)) {
-                    effVisits *= 0.65; // Repetition discount for states already visited in recent history
-                }
-            }
+            const effVisits = getChildEffectiveVisits(child, historySet);
             if (effVisits > maxEffectiveVisits) {
                 maxEffectiveVisits = effVisits;
                 bestActionIdx = idx;

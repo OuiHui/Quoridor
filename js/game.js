@@ -127,6 +127,9 @@ export function executeWallPlacement(x, y, wallType) {
 
 // Trigger AI if in vs-AI mode
 export function handlePostTurn() {
+    if (state.p1Pos.y === 8 || state.p2Pos.y === 0) {
+        return;
+    }
     if (state.gameMode === 'sandbox' && state.activePlaybook && state.playbookPracticeMode) {
         verifyPlaybookPracticeMove();
     } else if (state.gameMode === 'ai') {

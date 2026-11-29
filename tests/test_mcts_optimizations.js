@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { runMCTS, resetMCTSTree, areStatesEqual, mirrorPolicy, getTTSize, getActiveMCTSRoot } from '../js/ai-mcts.js';
 import { getCanonicalStateHash, mirrorBitboardHorizontal, getWallBitboards } from '../js/engine.js';
 
@@ -117,9 +118,71 @@ async function testMCTSExecution() {
 
     // Test tree reset
     resetMCTSTree();
-    console.assert(getTTSize() === 0, "resetMCTSTree should clear TT cache");
-    console.assert(getActiveMCTSRoot() === null, "resetMCTSTree should clear activeMCTSRoot");
-    console.log("✔ Subtree Reuse, TT Cache, and Gumbel MCTS Execution tests passed!");
+    assert.equal(getTTSize(), 0, "resetMCTSTree should clear TT cache");
+    assert.equal(getActiveMCTSRoot(), null, "resetMCTSTree should clear activeMCTSRoot");
+    console.log("✔ Subtree Reuse, TT Cache, and MCTS Execution tests passed!");
+
+    // 5. Low unmasked wall probability (< 0.005) still expands top legal walls
+    resetMCTSTree();
+    const illegalDominatedModel = {
+        run: async ({ input }) => {
+            const B = (input.dims && input.dims[0]) ? input.dims[0] : 1;
+            const policy = new Float32Array(B * 140).fill(-20.0);
+            for (let b = 0; b < B; b++) {
+                // Put huge logit on an illegal wall (blocked by existing wall at 4,4)
+                policy[b * 140 + 12 + 4 * 8 + 4] = 20.0;
+                // Legal wall (e.g. h wall at 3,2 -> idx 12 + 2*8 + 3 = 31) has higher logit than pawn moves
+                policy[b * 140 + 31] = 2.0;
+                policy[b * 140 + 0] = -1.0;
+            }
+            return {
+                policy: { data: policy },
+                value: { data: new Float32Array(B).fill(0.0) }
+            };
+        }
+    };
+    const wallMove = await runMCTS(
+        { x: 4, y: 2 }, { x: 4, y: 6 },
+        new Map([['4,4', 1]]), new Map(), 10, 10, 1, 32, illegalDominatedModel
+    );
+    assert.equal(wallMove.type, 'wall', "Top legal wall should still be expanded even when unmasked softmax prob < 0.005");
+    assert.equal(wallMove.x, 3);
+    assert.equal(wallMove.y, 2);
+    console.log("✔ Legal-first policy normalization & wall expansion test passed!");
+
+    // 6. Terminal game-over board immediately returns null
+    const overMove = await runMCTS(
+        { x: 4, y: 8 }, { x: 4, y: 5 },
+        new Map(), new Map(), 5, 5, 2, 32, mockModelSession
+    );
+    assert.equal(overMove, null, "Terminal game-over state must return null");
+
+    // 7. String historyHashes properly discount repeated BigInt canonical states
+    resetMCTSTree();
+    const { hash: repHash } = getCanonicalStateHash(
+        { x: 4, y: 1 }, { x: 4, y: 8 },
+        new Map(), new Map(), 10, 10, false
+    );
+    const repModel = {
+        run: async ({ input }) => {
+            const B = (input.dims && input.dims[0]) ? input.dims[0] : 1;
+            const policy = new Float32Array(B * 140).fill(-5.0);
+            for (let b = 0; b < B; b++) {
+                policy[b * 140 + 0] = 3.0; // N to (4,1) - repeated state
+                policy[b * 140 + 2] = 2.0; // E to (5,0) - fresh state
+            }
+            return {
+                policy: { data: policy },
+                value: { data: new Float32Array(B).fill(0.0) }
+            };
+        }
+    };
+    const nonRepMove = await runMCTS(
+        { x: 4, y: 0 }, { x: 4, y: 8 },
+        new Map(), new Map(), 10, 10, 1, 40, repModel, [repHash.toString()], false
+    );
+    assert.deepEqual(nonRepMove, { type: 'move', to: { x: 5, y: 0 } }, "Repetition penalty should steer away from hashed prior state");
+    console.log("✔ Repetition hash discounting & terminal guard tests passed!");
 }
 
 testMCTSExecution().catch(err => {
