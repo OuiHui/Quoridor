@@ -742,7 +742,401 @@ bool QuoridorGame::are_shortest_path_dags_disjoint(int& l1_out, int& l2_out) con
     return true;
 }
 
-int QuoridorGame::get_guaranteed_winner() const {
+namespace {
+
+struct Cell {
+    uint8_t x;
+    uint8_t y;
+};
+
+struct WallCand {
+    int wx;
+    int wy;
+    int idx;
+    bool is_h;
+};
+
+struct WallMask {
+    uint64_t h;
+    uint64_t v;
+};
+
+inline bool is_blocked_fast(int x1, int y1, int x2, int y2,
+                            const uint8_t h_arr[64], const uint8_t v_arr[64]) {
+    if (x1 == x2) {
+        if (y1 - y2 == 1 || y2 - y1 == 1) {
+            int y_min = std::min(y1, y2);
+            if (x1 >= 0 && x1 <= 7 && h_arr[y_min * 8 + x1]) return true;
+            if (x1 - 1 >= 0 && x1 - 1 <= 7 && h_arr[y_min * 8 + (x1 - 1)]) return true;
+            return false;
+        }
+    } else if (y1 == y2) {
+        if (x1 - x2 == 1 || x2 - x1 == 1) {
+            int x_min = std::min(x1, x2);
+            if (y1 >= 0 && y1 <= 7 && v_arr[y1 * 8 + x_min]) return true;
+            if (y1 - 1 >= 0 && y1 - 1 <= 7 && v_arr[(y1 - 1) * 8 + x_min]) return true;
+            return false;
+        }
+    }
+    return true;
+}
+
+inline bool is_overlap_fast(int wx, int wy, bool is_h,
+                            const uint8_t h_arr[64], const uint8_t v_arr[64]) {
+    if (wx < 0 || wx > 7 || wy < 0 || wy > 7) return true;
+    int idx = wy * 8 + wx;
+    if (is_h) {
+        if (h_arr[idx] || (wx - 1 >= 0 && h_arr[idx - 1]) || (wx + 1 <= 7 && h_arr[idx + 1])) return true;
+        if (v_arr[idx]) return true;
+    } else {
+        if (v_arr[idx] || (wy - 1 >= 0 && v_arr[idx - 8]) || (wy + 1 <= 7 && v_arr[idx + 8])) return true;
+        if (h_arr[idx]) return true;
+    }
+    return false;
+}
+
+void reverse_dist_from_goal(int goal_y, const uint8_t h_arr[64], const uint8_t v_arr[64], int16_t r_out[81]) {
+    for (int i = 0; i < 81; ++i) r_out[i] = -1;
+    uint8_t q[81];
+    int head = 0;
+    int tail = 0;
+    for (int x = 0; x < 9; ++x) {
+        int idx = goal_y * 9 + x;
+        r_out[idx] = 0;
+        q[tail++] = static_cast<uint8_t>(idx);
+    }
+    while (head < tail) {
+        int curr = q[head++];
+        int cx = curr % 9;
+        int cy = curr / 9;
+        int16_t next_dist = static_cast<int16_t>(r_out[curr] + 1);
+        if (cy + 1 < 9 && r_out[curr + 9] == -1 && !is_blocked_fast(cx, cy, cx, cy + 1, h_arr, v_arr)) {
+            r_out[curr + 9] = next_dist;
+            q[tail++] = static_cast<uint8_t>(curr + 9);
+        }
+        if (cy - 1 >= 0 && r_out[curr - 9] == -1 && !is_blocked_fast(cx, cy, cx, cy - 1, h_arr, v_arr)) {
+            r_out[curr - 9] = next_dist;
+            q[tail++] = static_cast<uint8_t>(curr - 9);
+        }
+        if (cx + 1 < 9 && r_out[curr + 1] == -1 && !is_blocked_fast(cx, cy, cx + 1, cy, h_arr, v_arr)) {
+            r_out[curr + 1] = next_dist;
+            q[tail++] = static_cast<uint8_t>(curr + 1);
+        }
+        if (cx - 1 >= 0 && r_out[curr - 1] == -1 && !is_blocked_fast(cx, cy, cx - 1, cy, h_arr, v_arr)) {
+            r_out[curr - 1] = next_dist;
+            q[tail++] = static_cast<uint8_t>(curr - 1);
+        }
+    }
+}
+
+void reachable_before_goal(int start_x, int start_y, int goal_y,
+                           const uint8_t h_arr[64], const uint8_t v_arr[64], uint8_t vis_out[81]) {
+    std::memset(vis_out, 0, 81);
+    uint8_t q[81];
+    int start_idx = start_y * 9 + start_x;
+    int head = 0;
+    int tail = 0;
+    vis_out[start_idx] = 1;
+    if (start_y == goal_y) return;
+    q[tail++] = static_cast<uint8_t>(start_idx);
+    while (head < tail) {
+        int curr = q[head++];
+        int cx = curr % 9;
+        int cy = curr / 9;
+        if (cy + 1 < 9 && !vis_out[curr + 9] && !is_blocked_fast(cx, cy, cx, cy + 1, h_arr, v_arr)) {
+            vis_out[curr + 9] = 1;
+            if (cy + 1 != goal_y) q[tail++] = static_cast<uint8_t>(curr + 9);
+        }
+        if (cy - 1 >= 0 && !vis_out[curr - 9] && !is_blocked_fast(cx, cy, cx, cy - 1, h_arr, v_arr)) {
+            vis_out[curr - 9] = 1;
+            if (cy - 1 != goal_y) q[tail++] = static_cast<uint8_t>(curr - 9);
+        }
+        if (cx + 1 < 9 && !vis_out[curr + 1] && !is_blocked_fast(cx, cy, cx + 1, cy, h_arr, v_arr)) {
+            vis_out[curr + 1] = 1;
+            q[tail++] = static_cast<uint8_t>(curr + 1);
+        }
+        if (cx - 1 >= 0 && !vis_out[curr - 1] && !is_blocked_fast(cx, cy, cx - 1, cy, h_arr, v_arr)) {
+            vis_out[curr - 1] = 1;
+            q[tail++] = static_cast<uint8_t>(curr - 1);
+        }
+    }
+}
+
+int reconstruct_path(int start_x, int start_y, const int16_t r[81],
+                     const uint8_t h_arr[64], const uint8_t v_arr[64], Cell path_out[81]) {
+    int cx = start_x;
+    int cy = start_y;
+    int d = r[cy * 9 + cx];
+    if (d < 0) return 0;
+    int len = 0;
+    path_out[len++] = {static_cast<uint8_t>(cx), static_cast<uint8_t>(cy)};
+    while (d > 0 && len < 81) {
+        int target = d - 1;
+        if (cy + 1 < 9 && r[(cy + 1) * 9 + cx] == target && !is_blocked_fast(cx, cy, cx, cy + 1, h_arr, v_arr)) {
+            cy++;
+        } else if (cy - 1 >= 0 && r[(cy - 1) * 9 + cx] == target && !is_blocked_fast(cx, cy, cx, cy - 1, h_arr, v_arr)) {
+            cy--;
+        } else if (cx + 1 < 9 && r[cy * 9 + (cx + 1)] == target && !is_blocked_fast(cx, cy, cx + 1, cy, h_arr, v_arr)) {
+            cx++;
+        } else if (cx - 1 >= 0 && r[cy * 9 + (cx - 1)] == target && !is_blocked_fast(cx, cy, cx - 1, cy, h_arr, v_arr)) {
+            cx--;
+        } else {
+            return 0;
+        }
+        path_out[len++] = {static_cast<uint8_t>(cx), static_cast<uint8_t>(cy)};
+        d = target;
+    }
+    return (d == 0) ? len : 0;
+}
+
+bool is_disconnecting_wall_harmless(int wx, int wy, bool is_h,
+                                    const uint8_t pre_reach[81], const int16_t r_new[81]) {
+    int a1, b1, a2, b2;
+    if (is_h) {
+        a1 = wy * 9 + wx;
+        b1 = (wy + 1) * 9 + wx;
+        a2 = wy * 9 + (wx + 1);
+        b2 = (wy + 1) * 9 + (wx + 1);
+    } else {
+        a1 = wy * 9 + wx;
+        b1 = wy * 9 + (wx + 1);
+        a2 = (wy + 1) * 9 + wx;
+        b2 = (wy + 1) * 9 + (wx + 1);
+    }
+    bool g_a1 = (pre_reach[a1] == 1 && r_new[a1] >= 0);
+    bool g_b1 = (pre_reach[b1] == 1 && r_new[b1] >= 0);
+    bool g_a2 = (pre_reach[a2] == 1 && r_new[a2] >= 0);
+    bool g_b2 = (pre_reach[b2] == 1 && r_new[b2] >= 0);
+    if ((g_a1 && g_b1) || (g_a2 && g_b2)) return false;
+    int non_goal_count =
+        ((g_a1 && r_new[a1] > 0) ? 1 : 0) +
+        ((g_b1 && r_new[b1] > 0) ? 1 : 0) +
+        ((g_a2 && r_new[a2] > 0) ? 1 : 0) +
+        ((g_b2 && r_new[b2] > 0) ? 1 : 0);
+    return non_goal_count <= 1;
+}
+
+int last_cut_edge_index(int wx, int wy, bool is_h, const Cell path[81], int path_len) {
+    int last = -1;
+    for (int i = 0; i < path_len - 1; ++i) {
+        int x1 = path[i].x;
+        int y1 = path[i].y;
+        int x2 = path[i + 1].x;
+        int y2 = path[i + 1].y;
+        if (is_h && x1 == x2) {
+            int ym = std::min(y1, y2);
+            if (ym == wy && (wx == x1 || wx == x1 - 1)) last = i;
+        } else if (!is_h && y1 == y2) {
+            int xm = std::min(x1, x2);
+            if (xm == wx && (wy == y1 || wy == y1 - 1)) last = i;
+        }
+    }
+    return last;
+}
+
+struct NextState {
+    WallCand w;
+    uint64_t next_h;
+    uint64_t next_v;
+    int16_t r_new[81];
+    Cell q_new[81];
+    int q_len;
+};
+
+struct WallSolverCtx {
+    uint8_t h_arr[64];
+    uint8_t v_arr[64];
+    int start_x;
+    int start_y;
+    int start_idx;
+    int goal_y;
+    int max_allowed_dist;
+    int max_nodes;
+    int nodes;
+    uint64_t add_h;
+    uint64_t add_v;
+    std::vector<WallMask> seen;
+
+    bool has_seen(uint64_t h, uint64_t v) const {
+        for (size_t i = 0; i < seen.size(); ++i) {
+            if (seen[i].h == h && seen[i].v == v) return true;
+        }
+        return false;
+    }
+
+    bool dfs(int rem, const int16_t r_curr[81], const Cell path[81], int path_len) {
+        if (++nodes > max_nodes) return false;
+        int curr_dist = r_curr[start_idx];
+        if (curr_dist < 0 || curr_dist > max_allowed_dist) return false;
+        if (rem == 0) return true;
+        if (path_len <= 0) return false;
+
+        uint8_t cand_seen[128];
+        std::memset(cand_seen, 0, sizeof(cand_seen));
+        std::vector<WallCand> candidates;
+        candidates.reserve(24);
+
+        for (int i = 0; i < path_len - 1; ++i) {
+            int x1 = path[i].x;
+            int y1 = path[i].y;
+            int x2 = path[i + 1].x;
+            int y2 = path[i + 1].y;
+            if (x1 == x2) {
+                int wy = std::min(y1, y2);
+                for (int wx = x1 - 1; wx <= x1; ++wx) {
+                    if (wx < 0 || wx > 7) continue;
+                    int cid = wy * 8 + wx;
+                    if (cand_seen[cid]) continue;
+                    cand_seen[cid] = 1;
+                    if (!is_overlap_fast(wx, wy, true, h_arr, v_arr)) {
+                        candidates.push_back({wx, wy, cid, true});
+                    }
+                }
+            } else {
+                int wx = std::min(x1, x2);
+                for (int wy = y1 - 1; wy <= y1; ++wy) {
+                    if (wy < 0 || wy > 7) continue;
+                    int idx = wy * 8 + wx;
+                    int cid = 64 + idx;
+                    if (cand_seen[cid]) continue;
+                    cand_seen[cid] = 1;
+                    if (!is_overlap_fast(wx, wy, false, h_arr, v_arr)) {
+                        candidates.push_back({wx, wy, idx, false});
+                    }
+                }
+            }
+        }
+
+        bool has_pre_reach = false;
+        uint8_t pre_reach[81];
+        std::vector<NextState> next_states;
+
+        for (size_t i = 0; i < candidates.size(); ++i) {
+            const WallCand& w = candidates[i];
+            uint64_t bit = (1ULL << w.idx);
+            uint64_t next_h = w.is_h ? (add_h | bit) : add_h;
+            uint64_t next_v = w.is_h ? add_v : (add_v | bit);
+            if (has_seen(next_h, next_v)) continue;
+
+            if (w.is_h) h_arr[w.idx] = 1;
+            else v_arr[w.idx] = 1;
+
+            int16_t r_new[81];
+            reverse_dist_from_goal(goal_y, h_arr, v_arr, r_new);
+            int s_last = last_cut_edge_index(w.wx, w.wy, w.is_h, path, path_len);
+            Cell q_new[81];
+            int q_len = 0;
+            if (rem > 1 && r_new[start_idx] >= 0) {
+                q_len = reconstruct_path(start_x, start_y, r_new, h_arr, v_arr, q_new);
+            }
+
+            if (w.is_h) h_arr[w.idx] = 0;
+            else v_arr[w.idx] = 0;
+
+            int new_dist = r_new[start_idx];
+            if (new_dist < 0) {
+                if (!has_pre_reach) {
+                    reachable_before_goal(start_x, start_y, goal_y, h_arr, v_arr, pre_reach);
+                    has_pre_reach = true;
+                }
+                if (!is_disconnecting_wall_harmless(w.wx, w.wy, w.is_h, pre_reach, r_new)) {
+                    return false;
+                }
+                continue;
+            }
+
+            if (new_dist > max_allowed_dist) {
+                return false;
+            }
+
+            // Guard against wait-and-slam cul-de-sac traps along path[0..s_last].
+            for (int s = 0; s <= s_last; ++s) {
+                int d_s = r_new[path[s].y * 9 + path[s].x];
+                if (d_s < 0) continue;
+                if (s + d_s > max_allowed_dist) return false;
+                if (rem > 1 && s + d_s > new_dist) return false;
+            }
+
+            if (seen.size() >= 1024) return false;
+
+            if (rem > 1) {
+                if (q_len <= 0) return false;
+                for (int s = 0; s <= s_last; ++s) {
+                    if (s >= q_len || q_new[s].x != path[s].x || q_new[s].y != path[s].y) {
+                        return false;
+                    }
+                }
+                seen.push_back({next_h, next_v});
+                NextState st;
+                st.w = w;
+                st.next_h = next_h;
+                st.next_v = next_v;
+                std::memcpy(st.r_new, r_new, sizeof(r_new));
+                std::memcpy(st.q_new, q_new, sizeof(q_new));
+                st.q_len = q_len;
+                next_states.push_back(st);
+            } else {
+                seen.push_back({next_h, next_v});
+            }
+        }
+
+        for (size_t i = 0; i < next_states.size(); ++i) {
+            const NextState& st = next_states[i];
+            uint64_t prev_h = add_h;
+            uint64_t prev_v = add_v;
+            add_h = st.next_h;
+            add_v = st.next_v;
+            if (st.w.is_h) h_arr[st.w.idx] = 1;
+            else v_arr[st.w.idx] = 1;
+
+            bool ok = dfs(rem - 1, st.r_new, st.q_new, st.q_len);
+
+            if (st.w.is_h) h_arr[st.w.idx] = 0;
+            else v_arr[st.w.idx] = 0;
+            add_h = prev_h;
+            add_v = prev_v;
+
+            if (!ok) return false;
+        }
+
+        return true;
+    }
+};
+
+bool is_attacker_win_unstoppable(const std::pair<int, int>& att_pos, int goal_y,
+                                 int defender_walls, int max_allowed_dist,
+                                 const bool h_walls[8][8], const bool v_walls[8][8],
+                                 int max_nodes = 64) {
+    if (max_allowed_dist < 0) return false;
+    WallSolverCtx ctx;
+    for (int wy = 0; wy < 8; ++wy) {
+        for (int wx = 0; wx < 8; ++wx) {
+            int idx = wy * 8 + wx;
+            ctx.h_arr[idx] = h_walls[wx][wy] ? 1 : 0;
+            ctx.v_arr[idx] = v_walls[wx][wy] ? 1 : 0;
+        }
+    }
+    ctx.start_x = att_pos.first;
+    ctx.start_y = att_pos.second;
+    ctx.start_idx = ctx.start_y * 9 + ctx.start_x;
+    ctx.goal_y = goal_y;
+    ctx.max_allowed_dist = max_allowed_dist;
+    ctx.max_nodes = max_nodes;
+    ctx.nodes = 0;
+    ctx.add_h = 0ULL;
+    ctx.add_v = 0ULL;
+    ctx.seen.reserve(128);
+
+    int16_t r_init[81];
+    reverse_dist_from_goal(goal_y, ctx.h_arr, ctx.v_arr, r_init);
+    Cell p_init[81];
+    int p_len = reconstruct_path(ctx.start_x, ctx.start_y, r_init, ctx.h_arr, ctx.v_arr, p_init);
+    return ctx.dfs(defender_walls, r_init, p_init, p_len);
+}
+
+} // namespace
+
+int QuoridorGame::get_guaranteed_winner(bool check_walls) const {
     if (is_game_over() != 0) return is_game_over();
 
     int l1 = 999, l2 = 999;
@@ -764,6 +1158,25 @@ int QuoridorGame::get_guaranteed_winner() const {
             if (l2 < l1 || (l2 == l1 && !is_p1_turn)) return -1;
         } else {
             if (l2 <= l1 - 3 || (l2 == l1 - 2 && !is_p1_turn)) return -1;
+        }
+    }
+
+    if (!check_walls) return 0;
+
+    // Conservative non-zero-wall bottleneck proof (mirrors JS getGuaranteedWinner()).
+    if (p2_walls_left > 0) {
+        int p1_max_allowed = is_p1_turn ? (l2 - 2) : (l2 - 3);
+        if (l1 <= p1_max_allowed &&
+            is_attacker_win_unstoppable(p1_pos, 8, p2_walls_left, p1_max_allowed, h_walls, v_walls)) {
+            return 1;
+        }
+    }
+
+    if (p1_walls_left > 0) {
+        int p2_max_allowed = !is_p1_turn ? (l1 - 2) : (l1 - 3);
+        if (l2 <= p2_max_allowed &&
+            is_attacker_win_unstoppable(p2_pos, 0, p1_walls_left, p2_max_allowed, h_walls, v_walls)) {
+            return -1;
         }
     }
 

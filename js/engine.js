@@ -768,8 +768,317 @@ export function areShortestPathDAGsDisjoint(p1Pos, p2Pos, hWalls, vWalls) {
     return { disjoint: true, l1, l2 };
 }
 
+function toWallArrays(hWalls, vWalls) {
+    if (!(hWalls instanceof Map)) {
+        return { hArr: hWalls.slice(), vArr: vWalls.slice() };
+    }
+    const hArr = new Uint8Array(64);
+    const vArr = new Uint8Array(64);
+    for (const key of hWalls.keys()) {
+        const [x, y] = key.split(',').map(Number);
+        if (x >= 0 && x < 8 && y >= 0 && y < 8) {
+            hArr[y * 8 + x] = 1;
+        }
+    }
+    for (const key of vWalls.keys()) {
+        const [x, y] = key.split(',').map(Number);
+        if (x >= 0 && x < 8 && y >= 0 && y < 8) {
+            vArr[y * 8 + x] = 1;
+        }
+    }
+    return { hArr, vArr };
+}
+
+function reverseDistFromGoal(goalY, hArr, vArr) {
+    const r = new Int16Array(81).fill(-1);
+    const q = new Uint8Array(81);
+    let head = 0;
+    let tail = 0;
+    for (let x = 0; x < 9; x++) {
+        const idx = goalY * 9 + x;
+        r[idx] = 0;
+        q[tail++] = idx;
+    }
+    while (head < tail) {
+        const curr = q[head++];
+        const cx = curr % 9;
+        const cy = (curr / 9) | 0;
+        const nextDist = r[curr] + 1;
+        if (cy + 1 < 9 && r[curr + 9] === -1 && !isMoveBlockedFast(cx, cy, cx, cy + 1, hArr, vArr)) {
+            r[curr + 9] = nextDist;
+            q[tail++] = curr + 9;
+        }
+        if (cy - 1 >= 0 && r[curr - 9] === -1 && !isMoveBlockedFast(cx, cy, cx, cy - 1, hArr, vArr)) {
+            r[curr - 9] = nextDist;
+            q[tail++] = curr - 9;
+        }
+        if (cx + 1 < 9 && r[curr + 1] === -1 && !isMoveBlockedFast(cx, cy, cx + 1, cy, hArr, vArr)) {
+            r[curr + 1] = nextDist;
+            q[tail++] = curr + 1;
+        }
+        if (cx - 1 >= 0 && r[curr - 1] === -1 && !isMoveBlockedFast(cx, cy, cx - 1, cy, hArr, vArr)) {
+            r[curr - 1] = nextDist;
+            q[tail++] = curr - 1;
+        }
+    }
+    return r;
+}
+
+// Vertices reachable from (startX, startY) without expanding past goalY.
+function reachableBeforeGoal(startX, startY, goalY, hArr, vArr) {
+    const vis = new Uint8Array(81);
+    const q = new Uint8Array(81);
+    const startIdx = startY * 9 + startX;
+    let head = 0;
+    let tail = 0;
+    vis[startIdx] = 1;
+    if (startY === goalY) return vis;
+    q[tail++] = startIdx;
+    while (head < tail) {
+        const curr = q[head++];
+        const cx = curr % 9;
+        const cy = (curr / 9) | 0;
+        if (cy + 1 < 9 && !vis[curr + 9] && !isMoveBlockedFast(cx, cy, cx, cy + 1, hArr, vArr)) {
+            vis[curr + 9] = 1;
+            if (cy + 1 !== goalY) q[tail++] = curr + 9;
+        }
+        if (cy - 1 >= 0 && !vis[curr - 9] && !isMoveBlockedFast(cx, cy, cx, cy - 1, hArr, vArr)) {
+            vis[curr - 9] = 1;
+            if (cy - 1 !== goalY) q[tail++] = curr - 9;
+        }
+        if (cx + 1 < 9 && !vis[curr + 1] && !isMoveBlockedFast(cx, cy, cx + 1, cy, hArr, vArr)) {
+            vis[curr + 1] = 1;
+            q[tail++] = curr + 1;
+        }
+        if (cx - 1 >= 0 && !vis[curr - 1] && !isMoveBlockedFast(cx, cy, cx - 1, cy, hArr, vArr)) {
+            vis[curr - 1] = 1;
+            q[tail++] = curr - 1;
+        }
+    }
+    return vis;
+}
+
+function reconstructPathFromReverseDist(startX, startY, r, hArr, vArr) {
+    const path = [];
+    let cx = startX;
+    let cy = startY;
+    let d = r[cy * 9 + cx];
+    if (d < 0) return null;
+    path.push({ x: cx, y: cy });
+    while (d > 0) {
+        const target = d - 1;
+        if (cy + 1 < 9 && r[(cy + 1) * 9 + cx] === target && !isMoveBlockedFast(cx, cy, cx, cy + 1, hArr, vArr)) {
+            cy++;
+        } else if (cy - 1 >= 0 && r[(cy - 1) * 9 + cx] === target && !isMoveBlockedFast(cx, cy, cx, cy - 1, hArr, vArr)) {
+            cy--;
+        } else if (cx + 1 < 9 && r[cy * 9 + (cx + 1)] === target && !isMoveBlockedFast(cx, cy, cx + 1, cy, hArr, vArr)) {
+            cx++;
+        } else if (cx - 1 >= 0 && r[cy * 9 + (cx - 1)] === target && !isMoveBlockedFast(cx, cy, cx - 1, cy, hArr, vArr)) {
+            cx--;
+        } else {
+            return null;
+        }
+        path.push({ x: cx, y: cy });
+        d = target;
+    }
+    return path;
+}
+
+// Soundness check for a wall w that disconnects attacker's current cell from goalY:
+// Returns true if w CANNOT affect any path in the post-w goal-connected subgraph
+// reachable from start without passing through goalY (safe to skip as illegal/useless).
+// Returns false if w could still act as a U-turn/bridge wall after attacker advances.
+function isDisconnectingWallHarmless(wx, wy, type, preReach, rNew) {
+    let a1, b1, a2, b2;
+    if (type === 'h') {
+        a1 = wy * 9 + wx;
+        b1 = (wy + 1) * 9 + wx;
+        a2 = wy * 9 + (wx + 1);
+        b2 = (wy + 1) * 9 + (wx + 1);
+    } else {
+        a1 = wy * 9 + wx;
+        b1 = wy * 9 + (wx + 1);
+        a2 = (wy + 1) * 9 + wx;
+        b2 = (wy + 1) * 9 + (wx + 1);
+    }
+    const gA1 = preReach[a1] === 1 && rNew[a1] >= 0;
+    const gB1 = preReach[b1] === 1 && rNew[b1] >= 0;
+    const gA2 = preReach[a2] === 1 && rNew[a2] >= 0;
+    const gB2 = preReach[b2] === 1 && rNew[b2] >= 0;
+    // If either blocked edge lies completely inside G_post, w could cut a future path.
+    if ((gA1 && gB1) || (gA2 && gB2)) return false;
+    // If >= 2 non-goal endpoints lie in G_post, the disconnected pocket could bridge them.
+    const nonGoalCount =
+        (gA1 && rNew[a1] > 0 ? 1 : 0) +
+        (gB1 && rNew[b1] > 0 ? 1 : 0) +
+        (gA2 && rNew[a2] > 0 ? 1 : 0) +
+        (gB2 && rNew[b2] > 0 ? 1 : 0);
+    return nonGoalCount <= 1;
+}
+
+// Returns the highest edge index on `path` blocked by wall w, or -1 if none.
+function lastCutEdgeIndex(wx, wy, type, path) {
+    let last = -1;
+    for (let i = 0; i < path.length - 1; i++) {
+        const p1 = path[i];
+        const p2 = path[i + 1];
+        if (type === 'h' && p1.x === p2.x) {
+            const ym = Math.min(p1.y, p2.y);
+            if (ym === wy && (wx === p1.x || wx === p1.x - 1)) last = i;
+        } else if (type === 'v' && p1.y === p2.y) {
+            const xm = Math.min(p1.x, p2.x);
+            if (xm === wx && (wy === p1.y || wy === p1.y - 1)) last = i;
+        }
+    }
+    return last;
+}
+
+// Conservative bounded cutset DFS proving that attacker (at attPos, aiming for goalY)
+// stays within maxAllowedDist even if defender places up to defenderWalls walls
+// (including waiting for attacker to walk forward along the path before placing a wall).
+// Defender reachability is intentionally relaxed (sound upper bound on attacker delay).
+// Returns false on inconclusive search, potential refutation, or node budget exhaustion.
+function isAttackerWinUnstoppable(attPos, goalY, defenderWalls, maxAllowedDist, hWalls, vWalls, maxNodes = 64) {
+    if (maxAllowedDist < 0) return false;
+    const { hArr, vArr } = toWallArrays(hWalls, vWalls);
+    const startIdx = attPos.y * 9 + attPos.x;
+    let nodes = 0;
+    const seen = new Set();
+    let addH = 0n;
+    let addV = 0n;
+
+    function dfs(rem, rCurr, path) {
+        if (++nodes > maxNodes) return false;
+        const currDist = rCurr[startIdx];
+        if (currDist < 0 || currDist > maxAllowedDist) return false;
+        if (rem === 0) return true;
+        if (!path) return false;
+
+        // Collect unique non-overlapping candidate walls cutting the current shortest path.
+        const candSeen = new Uint8Array(128);
+        const candidates = [];
+        for (let i = 0; i < path.length - 1; i++) {
+            const p1 = path[i];
+            const p2 = path[i + 1];
+            if (p1.x === p2.x) {
+                const wy = Math.min(p1.y, p2.y);
+                for (let wx = p1.x - 1; wx <= p1.x; wx++) {
+                    if (wx < 0 || wx > 7) continue;
+                    const cid = wy * 8 + wx;
+                    if (candSeen[cid]) continue;
+                    candSeen[cid] = 1;
+                    if (!isWallPlacementOverlapFast(wx, wy, 'h', hArr, vArr)) {
+                        candidates.push({ wx, wy, type: 'h', idx: cid });
+                    }
+                }
+            } else {
+                const wx = Math.min(p1.x, p2.x);
+                for (let wy = p1.y - 1; wy <= p1.y; wy++) {
+                    if (wy < 0 || wy > 7) continue;
+                    const cid = 64 + wy * 8 + wx;
+                    if (candSeen[cid]) continue;
+                    candSeen[cid] = 1;
+                    if (!isWallPlacementOverlapFast(wx, wy, 'v', hArr, vArr)) {
+                        candidates.push({ wx, wy, type: 'v', idx: wy * 8 + wx });
+                    }
+                }
+            }
+        }
+
+        let preReach = null;
+        const nextStates = [];
+
+        for (let i = 0; i < candidates.length; i++) {
+            const w = candidates[i];
+            const bit = 1n << BigInt(w.idx);
+            const nextH = w.type === 'h' ? (addH | bit) : addH;
+            const nextV = w.type === 'v' ? (addV | bit) : addV;
+            const key = `${nextH}:${nextV}`;
+            if (seen.has(key)) continue;
+
+            if (w.type === 'h') hArr[w.idx] = 1;
+            else vArr[w.idx] = 1;
+            const rNew = reverseDistFromGoal(goalY, hArr, vArr);
+            const sLast = lastCutEdgeIndex(w.wx, w.wy, w.type, path);
+            let qNew = null;
+            if (rem > 1 && rNew[startIdx] >= 0) {
+                qNew = reconstructPathFromReverseDist(attPos.x, attPos.y, rNew, hArr, vArr);
+            }
+            if (w.type === 'h') hArr[w.idx] = 0;
+            else vArr[w.idx] = 0;
+
+            const newDist = rNew[startIdx];
+            if (newDist < 0) {
+                // Wall disconnects attacker's current square; verify it cannot act
+                // as a legal U-turn/bridge wall after the attacker advances along a path.
+                if (preReach === null) {
+                    preReach = reachableBeforeGoal(attPos.x, attPos.y, goalY, hArr, vArr);
+                }
+                if (!isDisconnectingWallHarmless(w.wx, w.wy, w.type, preReach, rNew)) {
+                    return false;
+                }
+                continue;
+            }
+
+            if (newDist > maxAllowedDist) {
+                return false;
+            }
+
+            // Guard against wait-and-slam cul-de-sac traps: defender waits s steps
+            // until attacker walks to path[s], then drops w forcing a backtrack.
+            for (let s = 0; s <= sLast; s++) {
+                const dS = rNew[path[s].y * 9 + path[s].x];
+                if (dS < 0) continue; // illegal while attacker is at path[s]
+                if (s + dS > maxAllowedDist) return false;
+                if (rem > 1 && s + dS > newDist) return false;
+            }
+
+            if (rem > 1) {
+                if (!qNew) return false;
+                // Ensure the post-wall canonical path preserves the prefix path[0..sLast]
+                // so recursion from attPos covers every wait-and-slam point before w.
+                for (let s = 0; s <= sLast; s++) {
+                    if (s >= qNew.length || qNew[s].x !== path[s].x || qNew[s].y !== path[s].y) {
+                        return false;
+                    }
+                }
+                seen.add(key);
+                nextStates.push({ w, nextH, nextV, rNew, qNew });
+            } else {
+                seen.add(key);
+            }
+        }
+
+        for (let i = 0; i < nextStates.length; i++) {
+            const st = nextStates[i];
+            const prevH = addH;
+            const prevV = addV;
+            addH = st.nextH;
+            addV = st.nextV;
+            if (st.w.type === 'h') hArr[st.w.idx] = 1;
+            else vArr[st.w.idx] = 1;
+
+            const ok = dfs(rem - 1, st.rNew, st.qNew);
+
+            if (st.w.type === 'h') hArr[st.w.idx] = 0;
+            else vArr[st.w.idx] = 0;
+            addH = prevH;
+            addV = prevV;
+
+            if (!ok) return false;
+        }
+
+        return true;
+    }
+
+    const rInit = reverseDistFromGoal(goalY, hArr, vArr);
+    const pInit = reconstructPathFromReverseDist(attPos.x, attPos.y, rInit, hArr, vArr);
+    return dfs(defenderWalls, rInit, pInit);
+}
+
 // Guaranteed winner solver check: returns 1 for P1 win, -1 for P2 win, 0 for ongoing.
-// Mirrors C++ QuoridorGame::get_guaranteed_winner().
+// Handles both zero-wall races and conservative non-zero-wall bottleneck proofs.
+// (Zero-wall logic mirrors C++ QuoridorGame::get_guaranteed_winner().)
 export function getGuaranteedWinner(p1Pos, p2Pos, p1Walls, p2Walls, isP1Turn, hWalls, vWalls) {
     if (p1Pos.y === 8) return 1;
     if (p2Pos.y === 0) return -1;
@@ -792,6 +1101,22 @@ export function getGuaranteedWinner(p1Pos, p2Pos, p1Walls, p2Walls, isP1Turn, hW
             if (l2 < l1 || (l2 === l1 && !isP1Turn)) return -1;
         } else {
             if (l2 <= l1 - 3 || (l2 === l1 - 2 && !isP1Turn)) return -1;
+        }
+    }
+
+    // Conservative non-zero-wall bottleneck proof (handles forced detours with safe jump margin).
+    // Uses the non-disjoint margin so walls that merge shortest-path DAGs cannot cause false positives.
+    if (p2Walls > 0) {
+        const p1MaxAllowed = isP1Turn ? l2 - 2 : l2 - 3;
+        if (l1 <= p1MaxAllowed && isAttackerWinUnstoppable(p1Pos, 8, p2Walls, p1MaxAllowed, hWalls, vWalls)) {
+            return 1;
+        }
+    }
+
+    if (p1Walls > 0) {
+        const p2MaxAllowed = !isP1Turn ? l1 - 2 : l1 - 3;
+        if (l2 <= p2MaxAllowed && isAttackerWinUnstoppable(p2Pos, 0, p1Walls, p2MaxAllowed, hWalls, vWalls)) {
+            return -1;
         }
     }
 

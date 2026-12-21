@@ -596,7 +596,7 @@ std::pair<std::vector<std::vector<int>>, std::vector<double>> MCTS::run_search_b
 
                 if (node->game_state.is_game_over() == 0 && node->is_leaf()) {
                     // Zero-Wall Race Solver check: instantly evaluate leaves without calling NN (root must expand)
-                    int guaranteed = (node == roots[i]) ? 0 : node->game_state.get_guaranteed_winner();
+                    int guaranteed = (node == roots[i]) ? 0 : node->game_state.get_guaranteed_winner(false);
                     if (guaranteed != 0) {
                         double g_val = (guaranteed == 1) ? (node->game_state.is_p1_turn ? 1.0 : -1.0)
                                                           : (node->game_state.is_p1_turn ? -1.0 : 1.0);
@@ -698,7 +698,7 @@ std::pair<std::vector<std::vector<int>>, std::vector<double>> MCTS::run_search_b
                 int batch_pos = eval_counter++;
                 traversal_values[t_idx] = batch_values[batch_pos];
                 
-                int guaranteed = (leaf == roots[traversals[t_idx].game_idx]) ? 0 : leaf->game_state.get_guaranteed_winner();
+                int guaranteed = (leaf == roots[traversals[t_idx].game_idx]) ? 0 : leaf->game_state.get_guaranteed_winner(false);
                 if (guaranteed != 0) {
                     traversal_values[t_idx] = (guaranteed == 1) ? (leaf->game_state.is_p1_turn ? 1.0 : -1.0)
                                                                  : (leaf->game_state.is_p1_turn ? -1.0 : 1.0);

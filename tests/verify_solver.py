@@ -79,6 +79,63 @@ def test_guaranteed_winner_races():
 
     print("Guaranteed Winner Solver tests passed successfully.")
 
+def test_non_zero_wall_guaranteed_winner():
+    print("Testing Non-Zero-Wall Guaranteed Winner Solver (bottlenecks & wait-trap guards)...")
+
+    def make_game(p1_pos, p2_pos, p1_walls, p2_walls, is_p1_turn, h_list, v_list):
+        g = quoridor_cpp.QuoridorGame()
+        g.p1_pos = p1_pos
+        g.p2_pos = p2_pos
+        g.p1_walls_left = p1_walls
+        g.p2_walls_left = p2_walls
+        g.is_p1_turn = is_p1_turn
+        for wx, wy in h_list:
+            g.step(quoridor_cpp.Action.Wall('h', wx, wy))
+        for wx, wy in v_list:
+            g.step(quoridor_cpp.Action.Wall('v', wx, wy))
+        # Restore exact state after wall setup steps toggled turn/counts
+        g.p1_pos = p1_pos
+        g.p2_pos = p2_pos
+        g.p1_walls_left = p1_walls
+        g.p2_walls_left = p2_walls
+        g.is_p1_turn = is_p1_turn
+        return g
+
+    match_h = [(4, 5), (2, 5), (0, 5), (3, 2), (2, 4), (6, 5), (4, 1), (6, 1), (7, 4)]
+    match_v = [(3, 4), (2, 3), (3, 1), (4, 3), (7, 2), (6, 3)]
+
+    # Real match after move 48 (g4v): P1 has 4 walls left, yet P2 deterministically wins
+    g_match = make_game((5, 0), (7, 2), 4, 1, True, match_h, match_v)
+    assert g_match.get_guaranteed_winner() == -1, "Match after g4v must detect P2 win"
+    assert g_match.get_guaranteed_winner(False) == 0, "check_walls=False fast path must return 0"
+
+    # Before g4v: g3h is still legal, so solver must stay conservative (0)
+    match_v_before = [w for w in match_v if w != (6, 3)]
+    g_before = make_game((5, 0), (7, 2), 4, 1, False, match_h, match_v_before)
+    assert g_before.get_guaranteed_winner() == 0, "Match before g4v must remain unsettled (0)"
+
+    # Vertical symmetry: P1 winning despite P2 having 4 walls
+    sym_h = [(x, 7 - y) for (x, y) in match_h]
+    sym_v = [(x, 7 - y) for (x, y) in match_v]
+    g_sym = make_game((7, 6), (5, 8), 1, 4, False, sym_h, sym_v)
+    assert g_sym.get_guaranteed_winner() == 1, "Symmetric match must detect P1 win"
+
+    # Wait-and-slam cul-de-sac trap: must return 0 with 1 defender wall, -1 with 0
+    trap_h = [(1, 5), (3, 5), (1, 0), (3, 0)]
+    trap_v = [(0, 0), (0, 2), (0, 4)]
+    g_trap0 = make_game((2, 0), (2, 6), 0, 0, False, trap_h, trap_v)
+    g_trap1 = make_game((2, 0), (2, 6), 1, 0, False, trap_h, trap_v)
+    assert g_trap0.get_guaranteed_winner() == -1, "Cul-de-sac with 0 defender walls must return -1"
+    assert g_trap1.get_guaranteed_winner() == 0, "Wait-and-slam cul-de-sac with 1 defender wall must return 0"
+
+    # Sealed 1-wide corridor: P2 wins even when P1 has 10 walls
+    g_corr = make_game((8, 1), (0, 5), 10, 0, False, [(0, 5)], [(0, 0), (0, 2), (0, 4)])
+    assert g_corr.get_guaranteed_winner() == -1, "Sealed 1-wide corridor (P2 turn) must return -1"
+    g_corr.is_p1_turn = True
+    assert g_corr.get_guaranteed_winner() == 0, "Sealed 1-wide corridor (P1 turn, tight margin) must return 0"
+
+    print("Non-Zero-Wall Guaranteed Winner Solver tests passed successfully.")
+
 def test_channel_10_tempo_parity():
     print("Testing Channel 10 Path Advantage & Jump Parity checkerboard encoding...")
 
@@ -190,6 +247,7 @@ def test_mcts_solver_leaf_integration():
 
 if __name__ == "__main__":
     test_guaranteed_winner_races()
+    test_non_zero_wall_guaranteed_winner()
     test_channel_10_tempo_parity()
     test_bitboard_canonical_hashing()
     test_policy_mirror_involution()

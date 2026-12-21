@@ -85,7 +85,7 @@ public:
 
     void step(const Action& action);
     int is_game_over() const;
-    int get_guaranteed_winner() const;
+    int get_guaranteed_winner(bool check_walls = true) const;
     bool are_shortest_path_dags_disjoint(int& l1_out, int& l2_out) const;
 
     double evaluate_heuristic() const;

@@ -103,7 +103,7 @@ PYBIND11_MODULE(quoridor_cpp, m) {
         .def("get_valid_actions", &QuoridorGame::get_valid_actions)
         .def("step", &QuoridorGame::step)
         .def("is_game_over", &QuoridorGame::is_game_over)
-        .def("get_guaranteed_winner", &QuoridorGame::get_guaranteed_winner)
+        .def("get_guaranteed_winner", &QuoridorGame::get_guaranteed_winner, py::arg("check_walls") = true)
         .def("are_shortest_path_dags_disjoint", [](const QuoridorGame& g) {
             int l1 = 0, l2 = 0;
             bool disjoint = g.are_shortest_path_dags_disjoint(l1, l2);
