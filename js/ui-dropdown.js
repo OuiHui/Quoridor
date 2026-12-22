@@ -91,6 +91,17 @@ function selectOption(selectEl, menu, trigger, value) {
     closeDropdown(menu, trigger);
 }
 
+export function syncCustomDropdown(selectEl) {
+    if (!selectEl) return;
+    const wrapper = selectEl.closest('.custom-dropdown');
+    if (!wrapper) return;
+    const trigger = wrapper.querySelector('.custom-dropdown-trigger');
+    const menu = wrapper.querySelector('.custom-dropdown-menu');
+    if (trigger && menu) {
+        syncTriggerAndActiveState(selectEl, menu, trigger);
+    }
+}
+
 function syncTriggerAndActiveState(selectEl, menu, trigger) {
     const selectedOption = selectEl.options[selectEl.selectedIndex];
     if (!selectedOption) return;
@@ -187,11 +198,13 @@ function handleKeyboard(e, selectEl, menu, trigger) {
     }
 }
 
-document.addEventListener('click', (e) => {
-    if (!e.target.closest('.custom-dropdown')) {
-        closeAllCustomDropdowns();
-    }
-});
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.custom-dropdown')) {
+            closeAllCustomDropdowns();
+        }
+    });
+}
 
 function escapeHtml(str) {
     return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

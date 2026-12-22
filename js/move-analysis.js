@@ -64,7 +64,7 @@ function classifyMove(chosenScore, bestScore, player, secondBestScore = null) {
 
     let classification = 'best';
     let text = 'Best';
-    let symbol = '★';
+    let symbol = '';
 
     if (winLoss <= 2.0) {
         if (secondWinLoss !== null && secondWinLoss >= 10.0 && (chosenWinProb >= 0.70 || Math.abs(chosenScore) > Math.abs(secondBestScore || 0))) {
@@ -73,25 +73,25 @@ function classifyMove(chosenScore, bestScore, player, secondBestScore = null) {
             symbol = '!!';
         } else if (secondWinLoss !== null && secondWinLoss >= 6.0) {
             classification = 'great';
-            text = 'Great Move';
+            text = 'Great';
             symbol = '!';
         } else {
             classification = 'best';
             text = 'Best';
-            symbol = '★';
+            symbol = '';
         }
     } else if (winLoss <= 6.0) {
         classification = 'excellent';
         text = 'Excellent';
-        symbol = '✓';
+        symbol = '';
     } else if (winLoss <= 12.0) {
         classification = 'good';
         text = 'Good';
-        symbol = '👍';
+        symbol = '';
     } else if (playerWinning && !chosenWinning && winLoss >= 15.0) {
         classification = 'miss';
         text = 'Miss';
-        symbol = '❌';
+        symbol = '';
     } else if (winLoss <= 22.0) {
         classification = 'inaccuracy';
         text = 'Inaccuracy';
@@ -144,7 +144,7 @@ function updateMoveQualityUI(chosenScore, bestScore, player, badgeEl, badgeTextE
 
     if (badgeEl && badgeTextEl) {
         badgeEl.className = `eval-move-badge ${classification}`;
-        badgeTextEl.textContent = `${symbol} ${text}`;
+        badgeTextEl.textContent = symbol ? `${symbol} ${text}` : text;
         badgeEl.classList.remove('hidden');
     }
 }

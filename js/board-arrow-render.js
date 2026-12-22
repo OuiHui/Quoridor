@@ -3,10 +3,10 @@ import { parseNotation } from './notation.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export const COLOR_MAP = {
-    green:  { stroke: '#22c55e', fill: 'rgba(34, 197, 94, 0.25)',  glow: 'rgba(34, 197, 94, 0.5)' },
-    red:    { stroke: '#ef4444', fill: 'rgba(239, 68, 68, 0.25)',  glow: 'rgba(239, 68, 68, 0.5)' },
-    blue:   { stroke: '#3b82f6', fill: 'rgba(59, 130, 246, 0.25)',  glow: 'rgba(59, 130, 246, 0.5)' },
-    orange: { stroke: '#f59e0b', fill: 'rgba(245, 158, 11, 0.25)', glow: 'rgba(245, 158, 11, 0.5)' }
+    green:  { stroke: '#52a37a', fill: 'rgba(82, 163, 122, 0.24)',  glow: 'rgba(82, 163, 122, 0.4)' },
+    red:    { stroke: '#cf5c51', fill: 'rgba(207, 92, 81, 0.24)',   glow: 'rgba(207, 92, 81, 0.4)' },
+    blue:   { stroke: '#5a9fc7', fill: 'rgba(90, 159, 199, 0.24)',  glow: 'rgba(90, 159, 199, 0.4)' },
+    orange: { stroke: '#dc943d', fill: 'rgba(220, 148, 61, 0.24)',  glow: 'rgba(220, 148, 61, 0.4)' }
 };
 
 export function createSVGElement(tag, attrs = {}) {

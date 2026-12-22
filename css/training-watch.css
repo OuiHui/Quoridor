@@ -1,19 +1,18 @@
 /* TRAINING WATCH FLOATING BANNER */
-
 .tw-banner {
     position: fixed;
-    top: 20px;
+    top: 14px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
-    background: #111726;
-    border: 1px solid var(--border-color-light);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
-    border-radius: 10px;
-    padding: 10px 18px;
-    width: 90%;
-    max-width: 680px;
-    animation: twSlideDown 0.3s ease;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color-strong);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    border-radius: var(--radius-lg);
+    padding: 8px 14px;
+    width: 92%;
+    max-width: 620px;
+    animation: twSlideDown 0.2s ease;
 }
 
 .tw-banner.hidden {
@@ -22,7 +21,7 @@
 
 @keyframes twSlideDown {
     from {
-        transform: translate(-50%, -30px);
+        transform: translate(-50%, -18px);
         opacity: 0;
     }
     to {
@@ -35,26 +34,26 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
 .tw-banner-status {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
 
 .tw-live-dot {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    background: #4b5563;
-    transition: all 0.25s ease;
+    background: var(--color-text-subtle);
+    transition: background 0.2s ease;
 }
 
 .tw-live-dot.active {
-    background: #10b981;
+    background: var(--color-success);
     animation: twPulse 1.4s infinite;
 }
 
@@ -64,93 +63,109 @@
 
 @keyframes twPulse {
     0%, 100% { opacity: 1; }
-    50%       { opacity: 0.4; }
+    50% { opacity: 0.35; }
 }
 
 .tw-banner-title {
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.78rem;
+    font-weight: 600;
     color: var(--color-text);
 }
 
 .tw-status-badge {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 4px;
-    background: #0d1320;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-well);
     color: var(--color-text-muted);
+    border: 1px solid var(--border-color);
 }
 
 .tw-status-badge.playing {
-    background: rgba(16, 185, 129, 0.12);
-    color: #10b981;
+    background: var(--color-success-tint);
+    color: #6bc095;
+    border-color: rgba(82, 163, 122, 0.3);
 }
 
 .tw-status-badge.ended {
-    background: rgba(245, 158, 11, 0.12);
+    background: var(--color-p2-tint);
     color: var(--color-p2);
+    border-color: var(--color-p2-border);
 }
 
 .tw-banner-stats {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
 }
 
 .tw-banner-stat {
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: var(--color-text-muted);
 }
 
 .tw-banner-stat strong {
     color: var(--color-text);
     font-family: var(--font-mono);
+    font-weight: 600;
 }
 
 /* WATCH TRAINING HEADER BUTTON */
 .btn-watch-training {
-    background: rgba(168, 85, 247, 0.1);
-    border: 1px solid rgba(168, 85, 247, 0.25);
-    color: var(--color-accent);
+    height: 28px;
+    padding: 0 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color-strong);
+    border-radius: var(--radius-md);
+    color: var(--color-text-secondary);
     font-family: var(--font-sans);
-    font-weight: 600;
-    font-size: 0.78rem;
-    padding: 5px 12px;
-    border-radius: 6px;
+    font-weight: 500;
+    font-size: 0.75rem;
     cursor: pointer;
-    transition: all 0.15s ease;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .btn-watch-training:hover {
-    background: rgba(168, 85, 247, 0.18);
-    border-color: rgba(168, 85, 247, 0.4);
+    background: var(--bg-elevated-hover);
+    border-color: var(--border-color-focus);
+    color: var(--color-text);
 }
 
 .btn-watch-training.live {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: rgba(16, 185, 129, 0.35);
-    color: #10b981;
+    background: var(--color-success-tint);
+    border-color: rgba(82, 163, 122, 0.4);
+    color: #6bc095;
 }
 
-/* TRAINING MONITOR LEFT PANEL STYLES */
+/* TRAINING MONITOR LEFT PANEL */
+.tw-header-pill {
+    font-size: 0.64rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    background: var(--color-success-tint);
+    color: #6bc095;
+    border: 1px solid rgba(82, 163, 122, 0.3);
+}
+
 .tally-box {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
-    margin-top: 6px;
 }
 
 .tally-item {
-    background: #0d1320;
+    background: var(--bg-well);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
-    padding: 6px 4px;
+    border-radius: var(--radius-md);
+    padding: 8px 4px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -158,34 +173,30 @@
 }
 
 .tally-label {
-    font-size: 0.62rem;
+    font-size: 0.64rem;
     color: var(--color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 
 .tally-value {
-    font-size: 1.1rem;
-    font-weight: 700;
+    font-size: 1rem;
+    font-weight: 600;
     font-family: var(--font-mono);
+    color: var(--color-text);
 }
 
 .metrics-grid {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    background: #0d1320;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    padding: 10px;
 }
 
 .metric-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    padding: 6px 0;
     border-bottom: 1px solid var(--border-color);
-    padding-bottom: 5px;
 }
 
 .metric-row:last-child {
@@ -194,27 +205,25 @@
 }
 
 .metric-label {
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     color: var(--color-text-muted);
 }
 
 .metric-value {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-family: var(--font-mono);
     color: var(--color-text);
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .last-move-desc {
     margin-top: 8px;
     text-align: center;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-family: var(--font-mono);
-    color: var(--color-text-muted);
-    background: #080d16;
-    padding: 6px;
-    border-radius: 5px;
+    color: var(--color-text-secondary);
+    background: var(--bg-well);
+    padding: 7px 10px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
 }
-
-

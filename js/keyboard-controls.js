@@ -1,6 +1,6 @@
-import { state } from './state.js';
+import { state, isSandboxSetup, isAITurn } from './state.js';
 import { validateWallPlacement, getValidPawnMoves } from './engine.js';
-import { executePawnMove, executeWallPlacement, stepHistory } from './game.js';
+import { executePawnMove, executeWallPlacement, toggleSetupWall, stepHistory } from './game.js';
 import { playbookNextStep, playbookPrevStep } from './playbook.js';
 import { playSound } from './sfx.js';
 import { logAction } from './ui-diagnostics.js';
@@ -44,15 +44,21 @@ function navigatePawnMoveSelection(key) {
 
 export function showKeyboardBarrierPreview() {
     if (!state.keyboardJoint) return;
+    if (state.interactionMode !== 'wall-h' && state.interactionMode !== 'wall-v') return;
     const { x, y } = state.keyboardJoint;
     const type = state.interactionMode === 'wall-h' ? 'h' : 'v';
-    const wallsLeft = state.turn === 1 ? state.p1Walls : state.p2Walls;
-    if (wallsLeft <= 0) return;
+    const inSetup = isSandboxSetup();
+    if (!inSetup) {
+        const wallsLeft = state.turn === 1 ? state.p1Walls : state.p2Walls;
+        if (wallsLeft <= 0) return;
+    }
 
-    const isValid = validateWallPlacement(x, y, type, state.p1Pos, state.p2Pos, state.hWalls, state.vWalls);
+    const exists = inSetup && (type === 'h' ? state.hWalls : state.vWalls).has(`${x},${y}`);
+    const isValid = !exists && validateWallPlacement(x, y, type, state.p1Pos, state.p2Pos, state.hWalls, state.vWalls);
+    const owner = inSetup ? state.setupWallOwner : state.turn;
     const preview = document.getElementById('preview-wall');
     if (preview) {
-        preview.className = `preview-wall visible ${type === 'h' ? 'horizontal' : 'vertical'} ${state.turn === 1 ? 'p1-preview' : 'p2-preview'}`;
+        preview.className = `preview-wall visible ${type === 'h' ? 'horizontal' : 'vertical'} ${owner === 1 ? 'p1-preview' : 'p2-preview'}`;
         if (!isValid) preview.classList.add('invalid');
 
         if (type === 'h') {
@@ -80,6 +86,15 @@ function navigateBarrierSelection(key) {
 }
 
 function executeKeyboardSelectedAction() {
+    if (isSandboxSetup()) {
+        if ((state.interactionMode === 'wall-h' || state.interactionMode === 'wall-v') && state.keyboardJoint) {
+            const { x, y } = state.keyboardJoint;
+            const type = state.interactionMode === 'wall-h' ? 'h' : 'v';
+            toggleSetupWall(x, y, type);
+        }
+        return;
+    }
+
     if (state.interactionMode === 'move') {
         if (state.keyboardSelectedCell) {
             const { x, y } = state.keyboardSelectedCell;
@@ -89,7 +104,7 @@ function executeKeyboardSelectedAction() {
                 state.keyboardSelectedCell = null;
             }
         }
-    } else {
+    } else if (state.interactionMode === 'wall-h' || state.interactionMode === 'wall-v') {
         if (state.keyboardJoint) {
             const { x, y } = state.keyboardJoint;
             const type = state.interactionMode === 'wall-h' ? 'h' : 'v';
@@ -119,10 +134,7 @@ export function initKeyboardControls({ toggleHintMode, setInteractionMode }) {
         }
         if (state.trainingWatchActive) return;
 
-        const isAITurn = state.gameMode === 'ai' &&
-            ((state.turn === 1 && state.aiSettings.color === 'p1') ||
-                (state.turn === 2 && state.aiSettings.color === 'p2'));
-        if (isAITurn) return;
+        if (isAITurn()) return;
 
         if (state.activePlaybook) {
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -145,6 +157,8 @@ export function initKeyboardControls({ toggleHintMode, setInteractionMode }) {
             'arrowright': 'd'
         };
         const dirKey = arrowMap[key] || key;
+        const inSetup = isSandboxSetup();
+        const defaultBaseMode = inSetup ? 'setup-p1' : 'move';
 
         if (key === 'h') {
             toggleHintMode();
@@ -152,12 +166,16 @@ export function initKeyboardControls({ toggleHintMode, setInteractionMode }) {
             return;
         }
         if (key === 'f') {
-            setInteractionMode('move');
+            if (inSetup) {
+                setInteractionMode(state.interactionMode === 'setup-p1' ? 'setup-p2' : 'setup-p1');
+            } else {
+                setInteractionMode('move');
+            }
             e.preventDefault();
             return;
         }
         if (key === 'q') {
-            setInteractionMode(state.interactionMode === 'wall-h' ? 'move' : 'wall-h');
+            setInteractionMode(state.interactionMode === 'wall-h' ? defaultBaseMode : 'wall-h');
             if (state.interactionMode === 'wall-h') {
                 showKeyboardBarrierPreview();
             }
@@ -165,7 +183,7 @@ export function initKeyboardControls({ toggleHintMode, setInteractionMode }) {
             return;
         }
         if (key === 'e') {
-            setInteractionMode(state.interactionMode === 'wall-v' ? 'move' : 'wall-v');
+            setInteractionMode(state.interactionMode === 'wall-v' ? defaultBaseMode : 'wall-v');
             if (state.interactionMode === 'wall-v') {
                 showKeyboardBarrierPreview();
             }
@@ -174,23 +192,25 @@ export function initKeyboardControls({ toggleHintMode, setInteractionMode }) {
         }
 
         if (['w', 'a', 's', 'd'].includes(dirKey)) {
-            if (state.interactionMode === 'move') {
+            if (state.interactionMode === 'move' && !inSetup) {
                 navigatePawnMoveSelection(dirKey);
-            } else {
+            } else if (state.interactionMode === 'wall-h' || state.interactionMode === 'wall-v') {
                 navigateBarrierSelection(dirKey);
             }
             e.preventDefault();
         }
 
-        if (e.key === '[') {
-            stepHistory(-1);
-            e.preventDefault();
-            return;
-        }
-        if (e.key === ']') {
-            stepHistory(1);
-            e.preventDefault();
-            return;
+        if (!inSetup) {
+            if (e.key === '[') {
+                stepHistory(-1);
+                e.preventDefault();
+                return;
+            }
+            if (e.key === ']') {
+                stepHistory(1);
+                e.preventDefault();
+                return;
+            }
         }
 
         if (e.key === 'Enter') {

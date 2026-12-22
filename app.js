@@ -23,6 +23,7 @@ import { initKeyboardControls } from './js/keyboard-controls.js';
 import { initCustomDropdowns } from './js/ui-dropdown.js';
 import { initBoardArrows, clearCustomArrows } from './js/board-arrows.js';
 import {
+    initSetupBoardInteractions,
     handleCellClick,
     handleCellMouseEnter,
     handleEdgeMouseMove,
@@ -69,7 +70,8 @@ function injectTemplates() {
         const watchBtn = document.createElement('button');
         watchBtn.id = 'btn-watch-training';
         watchBtn.className = 'btn-watch-training';
-        watchBtn.innerHTML = '⬡ Watch Training';
+        watchBtn.type = 'button';
+        watchBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg><span>Watch Training</span>`;
         watchBtn.addEventListener('click', () => showTrainingWatch());
         headerRight.prepend(watchBtn);
     }
@@ -91,6 +93,7 @@ function init() {
         onJointContextMenu: handleJointContextMenu
     });
 
+    initSetupBoardInteractions();
     initBoardArrows();
 
     const clearArrowsBtn = document.getElementById('btn-clear-arrows');

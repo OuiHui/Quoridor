@@ -49,7 +49,7 @@ export function populatePlaybookSelector() {
 export function initPlaybook(actions) {
     boardActions = actions;
     populatePlaybookSelector();
-    
+
     const openPlaybookBtn = document.getElementById('btn-open-playbook');
     if (openPlaybookBtn) {
         openPlaybookBtn.addEventListener('click', () => {
@@ -70,19 +70,19 @@ export function initPlaybook(actions) {
             loadPlaybook(e.target.value);
         });
     }
-    
+
     const prevBtn = document.getElementById('pb-prev');
     if (prevBtn) prevBtn.addEventListener('click', playbookPrevStep);
-    
+
     const nextBtn = document.getElementById('pb-next');
     if (nextBtn) nextBtn.addEventListener('click', playbookNextStep);
-    
+
     const resetBtn = document.getElementById('pb-reset');
     if (resetBtn) resetBtn.addEventListener('click', resetPlaybook);
-    
+
     const autoplayBtn = document.getElementById('pb-autoplay');
     if (autoplayBtn) autoplayBtn.addEventListener('click', togglePlaybookAutoplay);
-    
+
     const practiceBtn = document.getElementById('pb-practice');
     if (practiceBtn) practiceBtn.addEventListener('click', togglePlaybookPractice);
 
@@ -92,13 +92,13 @@ export function initPlaybook(actions) {
     const toggleCollapseBtn = document.getElementById('pb-toggle-collapse');
     const leftPanel = document.querySelector('.left-panel');
     const collapsedTitle = document.getElementById('pb-collapsed-title');
-    
+
     const toggleCollapse = () => {
         if (leftPanel) {
             leftPanel.classList.toggle('collapsed');
         }
     };
-    
+
     if (toggleCollapseBtn) toggleCollapseBtn.addEventListener('click', toggleCollapse);
     if (collapsedTitle) collapsedTitle.addEventListener('click', toggleCollapse);
 }
@@ -208,7 +208,7 @@ export function loadPlaybook(key) {
         const autoplayBtn = document.getElementById('pb-autoplay');
         if (autoplayBtn) autoplayBtn.textContent = "Auto Play";
     }
-    
+
     if (key === 'none') {
         state.activePlaybook = null;
         state.activeVariationIndex = 0;
@@ -225,7 +225,7 @@ export function loadPlaybook(key) {
         }
         return;
     }
-    
+
     showPlaybookView();
     state.activePlaybook = PLAYBOOK_DATA[key];
     state.activeVariationIndex = 0;
@@ -247,9 +247,9 @@ export function loadPlaybook(key) {
         titleEl.style.color = 'var(--color-p1)';
     }
     document.getElementById('playbook-description').textContent = state.activePlaybook.description;
-    
+
     if (boardActions) {
-        boardActions.setGameMode('sandbox');
+        boardActions.setGameMode('sandbox', { startInPlay: true });
     }
 
     const variation = state.activePlaybook.variations[state.activeVariationIndex];
@@ -259,23 +259,23 @@ export function loadPlaybook(key) {
 
 export function selectPlaybookVariation(index) {
     if (!state.activePlaybook || !state.activePlaybook.variations[index]) return;
-    
+
     if (state.playbookAutoplayTimer) {
         togglePlaybookAutoplay(); // pause
     }
-    
+
     state.activeVariationIndex = index;
     const variation = state.activePlaybook.variations[index];
-    
+
     // Switch the history to the new variation's moves
     preloadPlaybookHistory(variation.moves);
-    
+
     // Jump to the divergence point if the current step is beyond it, or if changing branches
     state.playbookStep = variation.divergencePoint || 0;
     if (boardActions && boardActions.jumpToHistoryState) {
         boardActions.jumpToHistoryState(state.playbookStep);
     }
-    
+
     updatePlaybookUI();
 }
 
@@ -290,7 +290,7 @@ export function updatePlaybookUI() {
         setPresetStepSketchWalls([]);
         return;
     }
-    
+
     const boardEl = document.getElementById('board');
     if (boardEl) {
         if (state.playbookPracticeMode) {
@@ -299,10 +299,10 @@ export function updatePlaybookUI() {
             boardEl.classList.add('playbook-locked');
         }
     }
-    
+
     const variation = pb.variations[state.activeVariationIndex];
     const step = state.playbookStep;
-    
+
     // Update step counter and phase indicator
     const stepCounterEl = document.getElementById('pb-step-counter');
     if (stepCounterEl) {
@@ -354,7 +354,7 @@ export function updatePlaybookUI() {
             });
         }
     }
-    
+
     // Update step move arrow, step tactical threat arrows, and step sketch walls for current move in playbook
     if (state.playbookPracticeMode) {
         // Turn off pre-existing arrows and sketch walls during practice mode
@@ -368,7 +368,7 @@ export function updatePlaybookUI() {
 
         const currentMove = variation.moves[step - 1];
         const lastMove = state.history[step - 1];
-        
+
         if (lastMove && lastMove.type === 'move') {
             setStepArrow({ from: lastMove.from, to: lastMove.to, color: 'orange' });
         } else {
@@ -388,7 +388,7 @@ export function updatePlaybookUI() {
     const statusMsg = document.getElementById('pb-practice-status');
     if (state.playbookPracticeMode) {
         if (step === variation.moves.length) {
-            statusMsg.textContent = "🏆 Playbook successfully completed! You nailed it!";
+            statusMsg.textContent = "Playbook complete — nice work.";
             statusMsg.className = "playbook-status-msg success";
         } else {
             const nextMove = variation.moves[step];
@@ -411,10 +411,10 @@ export function highlightPlaybookHint(notation) {
     document.querySelectorAll('.board-cell').forEach(cell => {
         cell.classList.remove('valid-move');
     });
-    
+
     const parsed = parseNotation(notation);
     if (!parsed) return;
-    
+
     if (parsed.type === 'pawn') {
         const cell = document.querySelector(`.board-cell[data-x="${parsed.x}"][data-y="${parsed.y}"]`);
         if (cell) cell.classList.add('valid-move');
@@ -433,7 +433,7 @@ export function playbookPrevStep() {
 
 export function jumpToPlaybookStep(targetStep) {
     if (!state.activePlaybook) return;
-    
+
     const variation = state.activePlaybook.variations[state.activeVariationIndex];
     if (targetStep < 0) targetStep = 0;
     if (targetStep > variation.moves.length) targetStep = variation.moves.length;
@@ -441,13 +441,14 @@ export function jumpToPlaybookStep(targetStep) {
     if (boardActions && boardActions.jumpToHistoryState) {
         boardActions.jumpToHistoryState(targetStep);
     }
-}export function resetPlaybook() {
+}
+export function resetPlaybook() {
     jumpToPlaybookStep(0);
 }
 
 export function togglePlaybookAutoplay() {
     const btn = document.getElementById('pb-autoplay');
-    
+
     if (state.playbookAutoplayTimer) {
         clearInterval(state.playbookAutoplayTimer);
         state.playbookAutoplayTimer = null;
@@ -462,11 +463,11 @@ export function togglePlaybookAutoplay() {
             practiceBtn.classList.add('btn-secondary');
             practiceBtn.textContent = "Practice Mode";
         }
-        
+
         btn.textContent = "Pause";
         btn.classList.remove('btn-primary');
         btn.classList.add('btn-secondary');
-        
+
         // Auto play sequence step by step
         state.playbookAutoplayTimer = setInterval(() => {
             const variation = state.activePlaybook.variations[state.activeVariationIndex];
@@ -486,7 +487,7 @@ export function togglePlaybookAutoplay() {
 export function togglePlaybookPractice() {
     state.playbookPracticeMode = !state.playbookPracticeMode;
     const btn = document.getElementById('pb-practice');
-    
+
     // Clear autoplay
     if (state.playbookAutoplayTimer) {
         clearInterval(state.playbookAutoplayTimer);
@@ -494,12 +495,12 @@ export function togglePlaybookPractice() {
         const autoplayBtn = document.getElementById('pb-autoplay');
         if (autoplayBtn) autoplayBtn.textContent = "Auto Play";
     }
-    
+
     if (state.playbookPracticeMode) {
         btn.textContent = "Exit Practice";
         btn.classList.remove('btn-secondary');
         btn.classList.add('btn-accent');
-        
+
         // Reset board to beginning of playbook to practice from step 0
         if (boardActions) {
             boardActions.resetBoardState();
@@ -513,7 +514,7 @@ export function togglePlaybookPractice() {
         btn.classList.remove('btn-accent');
         btn.classList.add('btn-secondary');
     }
-    
+
     if (boardActions) {
         boardActions.updateUI();
     }
@@ -526,28 +527,28 @@ export function verifyPlaybookPracticeMove() {
     if (!pb) return;
     const variation = pb.variations[state.activeVariationIndex];
     if (!variation || !state.playbookPracticeMode || state.playbookStep >= variation.moves.length) return;
-    
+
     const targetMove = variation.moves[state.playbookStep];
     const lastPlayed = state.history[state.history.length - 1];
-    
+
     let correct = false;
     const parsedTarget = parseNotation(targetMove.notation);
-    
+
     if (parsedTarget.type === 'pawn' && lastPlayed.type === 'move') {
         correct = lastPlayed.to.x === parsedTarget.x && lastPlayed.to.y === parsedTarget.y;
     } else if (parsedTarget.type === 'wall' && lastPlayed.type === 'wall') {
-        correct = lastPlayed.x === parsedTarget.x && 
-                  lastPlayed.y === parsedTarget.y && 
-                  lastPlayed.wallType === parsedTarget.wallType;
+        correct = lastPlayed.x === parsedTarget.x &&
+            lastPlayed.y === parsedTarget.y &&
+            lastPlayed.wallType === parsedTarget.wallType;
     }
-    
+
     const statusMsg = document.getElementById('pb-practice-status');
     if (correct) {
         state.playbookStep++;
         statusMsg.textContent = `Correct move! ${targetMove.desc}`;
         statusMsg.className = "playbook-status-msg success";
         playSound('win');
-        
+
         // If it's a playbook autoplay sequence, trigger next move if it's the AI's turn
         setTimeout(() => {
             updatePlaybookUI();
@@ -557,7 +558,7 @@ export function verifyPlaybookPracticeMove() {
         statusMsg.textContent = `Incorrect move. Try again! Expected: ${targetMove.notation.toUpperCase()}`;
         statusMsg.className = "playbook-status-msg error";
         playSound('error');
-        
+
         setTimeout(() => {
             if (boardActions) {
                 boardActions.undoMove();
@@ -575,16 +576,16 @@ export function exitPlaybookMode() {
     setStepArrow(null);
     setPresetStepArrows([]);
     setPresetStepSketchWalls([]);
-    
+
     const select = document.getElementById('playbook-select');
     if (select) select.value = 'none';
-    
+
     document.getElementById('playbook-info').classList.add('hidden');
     document.getElementById('playbook-empty').classList.remove('hidden');
-    
+
     const boardEl = document.getElementById('board');
     if (boardEl) boardEl.classList.remove('playbook-locked');
-    
+
     if (state.playbookAutoplayTimer) {
         clearInterval(state.playbookAutoplayTimer);
         state.playbookAutoplayTimer = null;
@@ -593,5 +594,8 @@ export function exitPlaybookMode() {
     }
 
     showSettingsView();
+    if (boardActions && boardActions.updateUI) {
+        boardActions.updateUI();
+    }
 }
 

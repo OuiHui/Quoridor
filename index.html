@@ -4,15 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quoridor Playbook & Trainer</title>
+    <title>Quoridor Trainer</title>
     <meta name="description"
-        content="Improve your Quoridor performance with an interactive board, real-time pathfinding diagnostics, and an openings playbook.">
+        content="Practice Quoridor with an interactive board, real-time evaluation, match analysis, and an opening playbook.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⬛</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23211e1a'/%3E%3Crect x='6' y='15' width='20' height='2.5' rx='1.2' fill='%23c8822e'/%3E%3Ccircle cx='11' cy='10' r='3.5' fill='%234d92be'/%3E%3Ccircle cx='21' cy='22' r='3.5' fill='%23d48c34'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -22,16 +22,16 @@
         <header class="app-header"></header>
 
         <!-- MAIN LAYOUT -->
-        <div class="main-content">
-            <!-- LEFT PANEL: PLAYBOOK & TRAINING -->
-            <section class="panel left-panel" aria-label="Playbook panel"></section>
+        <main class="main-content">
+            <!-- LEFT PANEL: PLAYBOOK & SETTINGS -->
+            <aside class="panel left-panel" aria-label="Settings and playbook"></aside>
 
             <!-- CENTER PANEL: INTERACTIVE BOARD -->
             <section class="board-container" aria-label="Game board"></section>
 
-            <!-- RIGHT PANEL: CONTROLS & DIAGNOSTICS -->
-            <section class="panel right-panel" aria-label="Game controls and diagnostics"></section>
-        </div>
+            <!-- RIGHT PANEL: MATCH HISTORY & ANALYSIS -->
+            <aside class="panel right-panel" aria-label="Match history and analysis"></aside>
+        </main>
     </div>
 
     <!-- Alert Modal / Popup -->

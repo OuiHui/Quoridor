@@ -1,112 +1,113 @@
 /* MODAL OVERLAY */
 .modal-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(8, 12, 20, 0.85);
+    inset: 0;
+    background: rgba(10, 9, 8, 0.76);
+    backdrop-filter: blur(2px);
     display: flex;
     justify-content: center;
     align-items: center;
-    z-index: 100;
-    opacity: 1;
-    transition: opacity 0.25s ease;
+    z-index: 200;
+    padding: 16px;
+    transition: opacity 0.16s ease;
 }
 
 .modal-card {
-    background: #111726;
-    border: 1px solid var(--border-color-light);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
-    border-radius: 12px;
-    padding: 24px;
-    max-width: 400px;
-    width: 90%;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color-strong);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    max-width: 390px;
+    width: 100%;
     text-align: center;
-    transform: scale(1);
-    transition: transform 0.2s ease;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
+    animation: fadeIn 0.16s ease;
 }
 
 .modal-card h3 {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--color-p1);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--color-text);
+    letter-spacing: -0.01em;
 }
 
 .modal-card p {
-    font-size: 0.88rem;
-    color: var(--color-text);
+    font-size: 0.84rem;
+    color: var(--color-text-secondary);
     line-height: 1.5;
 }
 
 .modal-buttons {
     display: flex;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
+    margin-top: 4px;
 }
 
-/* KEYFRAMES & ANIMATIONS */
+/* KEYFRAMES */
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(4px); }
+    from { opacity: 0; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes wallPop {
-    0% { transform: scale(0.7); opacity: 0.5; }
+    0% { transform: scale(0.92); opacity: 0.65; }
     100% { transform: scale(1); opacity: 1; }
 }
 
-/* EXPORT MODAL SPECIFICS */
+/* EXPORT / IMPORT MODALS */
 .export-modal-card {
-    max-width: 580px;
-    width: 90%;
+    max-width: 540px;
+    width: 100%;
     text-align: left;
-    gap: 14px;
-    padding: 22px;
+    gap: 12px;
+    padding: 20px;
 }
 
 .export-modal-header h3 {
-    font-size: 1.25rem;
-    color: var(--color-p1);
+    font-size: 1.02rem;
+    font-weight: 600;
+    color: var(--color-text);
     margin-bottom: 2px;
 }
 
 .export-subtitle {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: var(--color-text-muted);
 }
 
 .export-tabs {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     border-bottom: 1px solid var(--border-color);
-    padding-bottom: 6px;
+    padding-bottom: 8px;
 }
 
 .export-tab-btn {
     background: transparent;
     border: 1px solid transparent;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
-    font-weight: 600;
-    padding: 5px 12px;
-    border-radius: 5px;
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: var(--radius-md);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .export-tab-btn:hover {
     color: var(--color-text);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--bg-elevated);
 }
 
 .export-tab-btn.active {
-    color: #ffffff;
-    background: rgba(56, 189, 248, 0.15);
-    border-color: rgba(56, 189, 248, 0.4);
+    color: var(--color-p1);
+    background: var(--color-p1-tint);
+    border-color: var(--color-p1-border);
 }
 
 .export-content-container {
@@ -116,16 +117,16 @@
 .export-textarea {
     width: 100%;
     height: 220px;
-    background: #080d16;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    padding: 10px;
-    color: #4ade80;
+    background: var(--bg-well);
+    border: 1px solid var(--border-color-strong);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    color: var(--color-text);
     font-family: var(--font-mono);
-    font-size: 0.8rem;
-    line-height: 1.4;
-    resize: none;
-    box-sizing: border-box;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    resize: vertical;
+    user-select: text;
 }
 
 .export-textarea:focus {
@@ -133,20 +134,23 @@
     border-color: var(--color-p1);
 }
 
-.btn-success {
-    background: #10b981 !important;
-    border-color: #10b981 !important;
-    color: #ffffff !important;
+.export-modal-buttons {
+    justify-content: flex-end;
 }
 
-/* IMPORT MODAL SPECIFICS */
+.btn-success {
+    background: var(--color-success) !important;
+    border-color: var(--color-success) !important;
+    color: #f7f4ef !important;
+}
+
+/* IMPORT MODAL */
 .import-modal-card {
-    border-color: rgba(168, 85, 247, 0.4);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+    border-color: var(--border-color-strong);
 }
 
 .import-modal-card .export-modal-header h3 {
-    color: #c084fc;
+    color: var(--color-text);
 }
 
 .import-file-section {
@@ -154,41 +158,45 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    background: #0d1320;
+    background: var(--bg-well);
     padding: 8px 12px;
-    border-radius: 6px;
-    border: 1px dashed rgba(168, 85, 247, 0.4);
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--border-color-strong);
 }
 
 .import-file-label {
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     color: var(--color-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .import-file-btn {
-    background: rgba(168, 85, 247, 0.12);
-    border: 1px solid rgba(168, 85, 247, 0.35);
-    color: #e9d5ff;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color-strong);
+    color: var(--color-text);
     padding: 5px 10px;
-    border-radius: 5px;
-    font-size: 0.78rem;
-    font-weight: 600;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s ease;
+    flex-shrink: 0;
+    transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .import-file-btn:hover {
-    background: rgba(168, 85, 247, 0.25);
-    border-color: #c084fc;
+    background: var(--bg-elevated-hover);
+    border-color: var(--border-color-focus);
 }
 
 .import-error-banner {
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-    color: #fca5a5;
+    background: var(--color-error-tint);
+    border: 1px solid rgba(207, 92, 81, 0.4);
+    color: #e28077;
     padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 0.8rem;
+    border-radius: var(--radius-md);
+    font-size: 0.76rem;
     line-height: 1.4;
 }
-

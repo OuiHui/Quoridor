@@ -75,10 +75,10 @@ export function renderMatchHistoryUI() {
         }
 
         html += `
-            <div class="hist-move-item p${item.player} ${isActive ? 'active' : ''}" data-index="${moveNum}">
+            <div class="hist-move-item p${item.player} ${isActive ? 'active' : ''}" data-index="${moveNum}" role="listitem">
                 <div class="hist-move-header">
                     <span class="hist-turn-prefix">${prefix}</span>
-                    <span class="hist-player-badge p${item.player}">P${item.player}</span>
+                    <span class="hist-player-dot p${item.player}" title="Player ${item.player}"></span>
                     <span class="hist-notation">${item.notation}</span>
                 </div>
                 <div class="hist-move-meta">

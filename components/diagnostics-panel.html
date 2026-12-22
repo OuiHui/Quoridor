@@ -1,32 +1,56 @@
 <div class="panel-header">
-    <h2>Match History & Analysis</h2>
+    <h2 id="logs-header-title">Match History</h2>
+    <span id="history-counter" class="history-step-badge">Move 0 / 0</span>
 </div>
-<div class="panel-body">
-    <!-- MOVES LOG -->
-    <div class="control-group logs-group">
-        <div class="logs-header">
-            <h3 id="logs-header-title">Match History</h3>
-            <div class="logs-header-right">
-                <button class="btn-export-state btn-import-state" id="btn-import-state" title="Import game from JSON for analysis">
-                    <span class="export-icon">⤒</span> Import
-                </button>
-                <button class="btn-export-state" id="btn-export-state" title="Export game state summary & JSON">
-                    <span class="export-icon">⤓</span> Export
-                </button>
-                <span id="history-counter" class="history-step-badge">Start</span>
-            </div>
-        </div>
-        <div class="history-controls-bar">
-            <button class="hist-btn" id="btn-history-first" title="Jump to Start (First Move)">⏮</button>
-            <button class="hist-btn" id="btn-history-prev" title="Step Backward (Left Arrow)">◀</button>
-            <button class="hist-btn" id="btn-history-next" title="Step Forward (Right Arrow)">▶</button>
-            <button class="hist-btn" id="btn-history-latest" title="Jump to Latest State">⏭</button>
-        </div>
-        <div class="blunder-detail-panel hidden" id="history-blunder-detail">
-            <!-- Populated dynamically when clicking a move with analysis -->
-        </div>
-        <div class="logs-container" id="game-logs">
-            <!-- Populated dynamically with formal move notation only -->
-        </div>
+<div class="right-panel-body">
+    <div class="history-controls-bar" role="group" aria-label="History navigation">
+        <button class="hist-btn" id="btn-history-first" type="button" title="Jump to start" aria-label="Jump to start">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="6" y1="5" x2="6" y2="19"></line>
+                <polyline points="18 5 10 12 18 19"></polyline>
+            </svg>
+        </button>
+        <button class="hist-btn" id="btn-history-prev" type="button" title="Previous move ([)" aria-label="Previous move">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+        </button>
+        <button class="hist-btn" id="btn-history-next" type="button" title="Next move (])" aria-label="Next move">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+        </button>
+        <button class="hist-btn" id="btn-history-latest" type="button" title="Jump to latest move" aria-label="Jump to latest move">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="5" x2="18" y2="19"></line>
+                <polyline points="6 5 14 12 6 19"></polyline>
+            </svg>
+        </button>
     </div>
+
+    <div class="blunder-detail-panel hidden" id="history-blunder-detail">
+        <!-- Populated dynamically when selecting a move with analysis -->
+    </div>
+
+    <div class="logs-container" id="game-logs" role="list" aria-label="Moves list">
+        <div class="muted">No moves recorded yet.</div>
+    </div>
+</div>
+<div class="panel-footer">
+    <button class="btn btn-secondary btn-sm icon-btn" id="btn-import-state" type="button" title="Import game from JSON for analysis">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <span>Import</span>
+    </button>
+    <button class="btn btn-secondary btn-sm icon-btn" id="btn-export-state" type="button" title="Export game state summary &amp; JSON">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Export</span>
+    </button>
 </div>

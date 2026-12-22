@@ -28,6 +28,9 @@ export function renderPlacedWalls() {
         
         const wall = document.createElement('div');
         wall.className = `placed-wall horizontal ${playerClass}`;
+        wall.dataset.x = col;
+        wall.dataset.y = row;
+        wall.dataset.type = 'h';
         wall.style.gridColumn = `${2 * col + 1} / span 3`;
         wall.style.gridRow = `${16 - 2 * row}`;
         boardEl.appendChild(wall);
@@ -42,6 +45,9 @@ export function renderPlacedWalls() {
         
         const wall = document.createElement('div');
         wall.className = `placed-wall vertical ${playerClass}`;
+        wall.dataset.x = col;
+        wall.dataset.y = row;
+        wall.dataset.type = 'v';
         wall.style.gridColumn = `${2 * col + 2}`;
         wall.style.gridRow = `${15 - 2 * row} / span 3`;
         boardEl.appendChild(wall);

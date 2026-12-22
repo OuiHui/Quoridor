@@ -12,6 +12,11 @@ export const state = {
     
     turn: 1, // 1 for Player 1, 2 for Player 2
     gameMode: 'sandbox', // 'sandbox', 'pvp', 'ai'
+    sandboxPhase: 'setup', // 'setup', 'play' (only applies when gameMode === 'sandbox')
+    sandboxOpponent: 'local', // 'local', 'ai' (when playing from sandbox)
+    setupWallOwner: 1, // 1 or 2 (color tag for walls placed during sandbox setup)
+    initialSnapshot: null, // Custom starting state snapshot when a sandbox game begins
+    setupError: '', // Inline validation error shown in sandbox setup panel
     aiSettings: {
         difficulty: 'alphazero', // 'alphazero' (Neural Net MCTS)
         color: 'p2'              // 'p1' or 'p2'
@@ -34,7 +39,9 @@ export const state = {
     hintOn: false,
 
     // Interaction selection mode
-    interactionMode: 'move', // 'move', 'wall-h', or 'wall-v'
+    // Play: 'move', 'wall-h', 'wall-v'
+    // Sandbox setup: 'setup-p1', 'setup-p2', 'wall-h', 'wall-v', 'setup-erase'
+    interactionMode: 'setup-p1',
 
     // Training Live Watch State
     trainingWatchActive: false,
@@ -43,3 +50,16 @@ export const state = {
     precomputedEvaluations: null,
     previousPrecomputedEvaluations: null
 };
+
+export function isSandboxSetup() {
+    return state.gameMode === 'sandbox' && state.sandboxPhase === 'setup' && !state.activePlaybook;
+}
+
+export function isAITurn() {
+    if (isSandboxSetup()) return false;
+    const playingAI = state.gameMode === 'ai' ||
+        (state.gameMode === 'sandbox' && state.sandboxPhase === 'play' && state.sandboxOpponent === 'ai');
+    if (!playingAI) return false;
+    return (state.turn === 1 && state.aiSettings.color === 'p1') ||
+        (state.turn === 2 && state.aiSettings.color === 'p2');
+}

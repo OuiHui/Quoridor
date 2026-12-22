@@ -22,13 +22,24 @@ export function jumpToHistoryState(targetIndex) {
     resetWorkerMCTS();
 
     if (targetIndex === 0) {
-        state.p1Pos = { x: 4, y: 0 };
-        state.p2Pos = { x: 4, y: 8 };
-        state.p1Walls = 10;
-        state.p2Walls = 10;
-        state.hWalls.clear();
-        state.vWalls.clear();
-        state.turn = 1;
+        if (state.initialSnapshot) {
+            const snap = state.initialSnapshot;
+            state.p1Pos = { ...snap.p1Pos };
+            state.p2Pos = { ...snap.p2Pos };
+            state.p1Walls = snap.p1Walls;
+            state.p2Walls = snap.p2Walls;
+            state.hWalls = new Map(snap.hWalls);
+            state.vWalls = new Map(snap.vWalls);
+            state.turn = snap.turn;
+        } else {
+            state.p1Pos = { x: 4, y: 0 };
+            state.p2Pos = { x: 4, y: 8 };
+            state.p1Walls = 10;
+            state.p2Walls = 10;
+            state.hWalls.clear();
+            state.vWalls.clear();
+            state.turn = 1;
+        }
         state.lastMoveQuality = null;
     } else {
         const item = state.history[targetIndex - 1];

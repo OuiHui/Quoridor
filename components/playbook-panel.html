@@ -1,10 +1,15 @@
 <div class="panel-header">
     <h2 id="left-panel-header-title">Game Settings</h2>
     <div class="header-actions">
-        <button id="pb-toggle-collapse" class="panel-toggle-btn" title="Collapse Panel">«</button>
+        <button id="pb-toggle-collapse" class="panel-toggle-btn" type="button" title="Collapse panel" aria-label="Collapse panel">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="11 17 6 12 11 7"></polyline>
+                <polyline points="18 17 13 12 18 7"></polyline>
+            </svg>
+        </button>
     </div>
 </div>
-<div class="collapsed-title" id="pb-collapsed-title">Settings & Playbook</div>
+<div class="collapsed-title" id="pb-collapsed-title">Settings &amp; Playbook</div>
 <div class="panel-body">
     <!-- VIEW 1: GAME SETTINGS & MODE SELECTION -->
     <div id="left-panel-settings" class="left-panel-view">
@@ -12,61 +17,190 @@
         <div class="control-group">
             <h3>Game Mode</h3>
             <div class="mode-buttons">
-                <button class="mode-btn active" id="mode-sandbox" data-mode="sandbox">Sandbox / Free Play</button>
-                <button class="mode-btn" id="mode-pvp" data-mode="pvp">Pass & Play (Local)</button>
-                <button class="mode-btn" id="mode-ai" data-mode="ai">Vs AI Opponent</button>
+                <button class="mode-btn" id="mode-pvp" data-mode="pvp" type="button">
+                    <span class="mode-btn-title">Pass &amp; Play</span>
+                    <span class="mode-btn-desc">Local two-player match</span>
+                </button>
+                <button class="mode-btn" id="mode-ai" data-mode="ai" type="button">
+                    <span class="mode-btn-title">Vs AI Opponent</span>
+                    <span class="mode-btn-desc">Play against AlphaZero MCTS</span>
+                </button>
+                <button class="mode-btn active" id="mode-sandbox" data-mode="sandbox" type="button">
+                    <span class="mode-btn-title">Sandbox</span>
+                    <span class="mode-btn-desc">Set up scenario &amp; walls before play</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- SANDBOX SCENARIO SETUP PANEL -->
+        <div class="control-group" id="sandbox-settings">
+            <div class="sandbox-group-header">
+                <h3>Sandbox Setup</h3>
+                <span class="sandbox-phase-pill" id="sandbox-phase-pill">Editing</span>
+            </div>
+
+            <div id="sandbox-setup-controls" class="sandbox-controls">
+                <p class="sandbox-hint">Drag pawns or use the bar below to place players and walls before starting.</p>
+
+                <div class="sandbox-field">
+                    <span class="sandbox-label">Starting walls <span class="sandbox-label-sub">(remaining)</span></span>
+                    <div class="sandbox-wall-row">
+                        <span class="sandbox-player-label">
+                            <span class="player-dot p1-dot" aria-hidden="true"></span>
+                            Player 1
+                        </span>
+                        <div class="wall-stepper">
+                            <button type="button" class="stepper-btn" id="sandbox-p1-walls-dec" aria-label="Decrease Player 1 walls">−</button>
+                            <input type="number" id="sandbox-p1-walls-input" class="stepper-input" min="0" max="10" value="10" inputmode="numeric" aria-label="Player 1 starting walls">
+                            <button type="button" class="stepper-btn" id="sandbox-p1-walls-inc" aria-label="Increase Player 1 walls">+</button>
+                        </div>
+                    </div>
+                    <div class="sandbox-wall-row">
+                        <span class="sandbox-player-label">
+                            <span class="player-dot p2-dot" aria-hidden="true"></span>
+                            Player 2
+                        </span>
+                        <div class="wall-stepper">
+                            <button type="button" class="stepper-btn" id="sandbox-p2-walls-dec" aria-label="Decrease Player 2 walls">−</button>
+                            <input type="number" id="sandbox-p2-walls-input" class="stepper-input" min="0" max="10" value="10" inputmode="numeric" aria-label="Player 2 starting walls">
+                            <button type="button" class="stepper-btn" id="sandbox-p2-walls-inc" aria-label="Increase Player 2 walls">+</button>
+                        </div>
+                    </div>
+                    <div class="sandbox-preset-row" role="group" aria-label="Set both players walls">
+                        <span class="sandbox-preset-label">Both:</span>
+                        <button type="button" class="preset-chip" data-both-walls="0">0</button>
+                        <button type="button" class="preset-chip" data-both-walls="3">3</button>
+                        <button type="button" class="preset-chip" data-both-walls="5">5</button>
+                        <button type="button" class="preset-chip" data-both-walls="10">10</button>
+                    </div>
+                </div>
+
+                <div class="sandbox-field">
+                    <span class="sandbox-label">First move</span>
+                    <div class="segmented-toggle" role="group" aria-label="First move">
+                        <button type="button" class="seg-btn active" id="sandbox-turn-p1" data-turn="1">Player 1</button>
+                        <button type="button" class="seg-btn" id="sandbox-turn-p2" data-turn="2">Player 2</button>
+                    </div>
+                </div>
+
+                <div class="sandbox-field">
+                    <span class="sandbox-label">Wall color</span>
+                    <div class="segmented-toggle" role="group" aria-label="Setup wall color">
+                        <button type="button" class="seg-btn active" id="sandbox-wall-owner-p1" data-owner="1">P1 Blue</button>
+                        <button type="button" class="seg-btn" id="sandbox-wall-owner-p2" data-owner="2">P2 Amber</button>
+                    </div>
+                </div>
+
+                <div class="sandbox-field">
+                    <span class="sandbox-label">Play as</span>
+                    <div class="segmented-toggle" role="group" aria-label="Sandbox opponent">
+                        <button type="button" class="seg-btn active" id="sandbox-opp-local" data-opponent="local">Local (2P)</button>
+                        <button type="button" class="seg-btn" id="sandbox-opp-ai" data-opponent="ai">Vs AI</button>
+                    </div>
+                    <div class="ai-role-selector hidden" id="sandbox-ai-color-row">
+                        <label for="sandbox-ai-color">AI plays as</label>
+                        <select id="sandbox-ai-color">
+                            <option value="p1">Player 1 (Blue) — moves first</option>
+                            <option value="p2" selected>Player 2 (Amber) — moves second</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sandbox-error hidden" id="sandbox-setup-error" role="alert"></div>
+
+                <button type="button" class="btn btn-primary sandbox-start-btn" id="btn-sandbox-start">Start Game</button>
+
+                <div class="sandbox-secondary-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-sandbox-clear-walls">Clear Walls</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-sandbox-default">Default</button>
+                </div>
+            </div>
+
+            <div id="sandbox-play-controls" class="sandbox-controls hidden">
+                <p class="sandbox-summary" id="sandbox-scenario-summary">Local 2P · Started P1 · 10w / 10w</p>
+                <div class="sandbox-secondary-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-sandbox-edit">Edit Board</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-sandbox-new">New Scenario</button>
+                </div>
             </div>
         </div>
 
         <!-- AI SETTINGS (HIDDEN BY DEFAULT) -->
         <div class="control-group hidden" id="ai-settings">
-            <h3>AI Settings</h3>
+            <h3>AI Opponent</h3>
             <div class="ai-controls">
-                <div class="ai-engine-selector">
-                    <label>AI Engine:</label>
-                    <div class="ai-engine-card">
-                        <div class="ai-engine-details">
-                            <span class="ai-engine-name">AlphaZero MCTS</span>
-                            <span class="ai-engine-meta">QuoridorNet v2 • 20 ResBlocks</span>
-                        </div>
-                        <div id="ai-engine-status" class="engine-status-pill ready">
-                            <span class="engine-status-dot"></span>
-                            <span class="engine-status-text">Active</span>
-                        </div>
+                <div class="ai-engine-row">
+                    <div class="ai-engine-details">
+                        <span class="ai-engine-name">AlphaZero MCTS</span>
+                        <span class="ai-engine-meta">QuoridorNet v2 · 20 ResBlocks</span>
                     </div>
-                    <select id="ai-difficulty" class="hidden-select" style="display: none;" tabindex="-1">
+                    <div id="ai-engine-status" class="engine-status-pill ready">
+                        <span class="engine-status-dot"></span>
+                        <span class="engine-status-text">Active</span>
+                    </div>
+                    <select id="ai-difficulty" class="hidden-select" hidden tabindex="-1">
                         <option value="alphazero" selected>AlphaZero MCTS (Policy + Value)</option>
                     </select>
                 </div>
                 <div class="ai-role-selector">
-                    <label for="ai-color">Plays As:</label>
+                    <label for="ai-color">AI plays as</label>
                     <select id="ai-color">
-                        <option value="p1">Player 1 (Blue) - Moves First</option>
-                        <option value="p2" selected>Player 2 (Amber) - Moves Second</option>
+                        <option value="p1">Player 1 (Blue) — moves first</option>
+                        <option value="p2" selected>Player 2 (Amber) — moves second</option>
                     </select>
                 </div>
             </div>
         </div>
 
-        <!-- OPENING PLAYBOOK ENTRY CARD -->
-        <div class="control-group playbook-entry-group">
-            <h3>Openings Trainer</h3>
-            <button id="btn-open-playbook" class="btn-playbook-entry">
-                <span class="entry-title">📖 Opening Playbook</span>
-                <span class="entry-desc">Study & practice essential Quoridor openings</span>
+        <!-- OPENING PLAYBOOK ENTRY -->
+        <div class="control-group">
+            <h3>Study</h3>
+            <button id="btn-open-playbook" class="btn-playbook-entry" type="button">
+                <span class="entry-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path>
+                        <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path>
+                    </svg>
+                </span>
+                <span class="entry-copy">
+                    <span class="entry-title">Opening Playbook</span>
+                    <span class="entry-desc">Step through &amp; drill classic lines</span>
+                </span>
+                <svg class="entry-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
             </button>
         </div>
+
+        <!-- COMPACT KEYBOARD SHORTCUTS -->
+        <details class="shortcuts-details">
+            <summary>Keyboard &amp; Mouse Shortcuts</summary>
+            <div class="shortcuts-list">
+                <div class="shortcut-row"><span>Move mode</span><span><kbd>F</kbd></span></div>
+                <div class="shortcut-row"><span>Horizontal / vertical wall</span><span><kbd>Q</kbd> <kbd>E</kbd></span></div>
+                <div class="shortcut-row"><span>Navigate &amp; confirm</span><span><kbd>WASD</kbd> <kbd>Enter</kbd></span></div>
+                <div class="shortcut-row"><span>Toggle hints</span><span><kbd>H</kbd></span></div>
+                <div class="shortcut-row"><span>Step history</span><span><kbd>[</kbd> <kbd>]</kbd></span></div>
+                <div class="shortcut-row"><span>Draw arrow / highlight</span><span>Right-drag</span></div>
+                <div class="shortcut-row"><span>Sketch planned wall</span><span>Right-click slot</span></div>
+            </div>
+        </details>
     </div>
 
-    <!-- VIEW 2: OPENING PLAYBOOK (TAKES ENTIRETY OF LEFT PANEL) -->
+    <!-- VIEW 2: OPENING PLAYBOOK -->
     <div id="left-panel-playbook" class="left-panel-view hidden">
         <div class="playbook-top-bar">
-            <button id="pb-back-to-settings" class="btn btn-secondary btn-sm">← Back to Settings</button>
-            <span class="mode-indicator active">Playbook Mode</span>
+            <button id="pb-back-to-settings" class="btn btn-secondary btn-sm icon-btn" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>Settings</span>
+            </button>
+            <span class="mode-indicator active">Playbook</span>
         </div>
 
-        <div class="playbook-selector-wrapper" style="margin-top: 10px;">
-            <label for="playbook-select">Select Opening Line:</label>
+        <div class="playbook-selector-wrapper">
+            <label for="playbook-select">Opening line</label>
             <select id="playbook-select">
                 <option value="none">-- Select an Opening --</option>
                 <option value="reed">Dr. Reed's Opening (Double Wall)</option>
@@ -83,47 +217,56 @@
             </select>
         </div>
 
-        <div id="playbook-info" class="playbook-info-card hidden" style="margin-top: 10px;">
+        <div id="playbook-info" class="playbook-info-card hidden">
             <h3 id="playbook-title">Reed's Opening</h3>
             <p id="playbook-description" class="playbook-desc">
                 Places two horizontal walls behind the opponent early on.
             </p>
 
             <!-- Variation Selector -->
-            <div id="pb-variations-container" class="playbook-variations">
-                <!-- Pills injected by JS -->
-            </div>
+            <div id="pb-variations-container" class="playbook-variations"></div>
 
             <!-- Divergence Note -->
             <div id="pb-divergence-note" class="divergence-box hidden"></div>
 
             <div class="playbook-nav">
-                <button id="pb-prev" class="btn btn-secondary" title="Previous Step">←</button>
+                <button id="pb-prev" class="hist-btn" type="button" title="Previous step" aria-label="Previous step">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
                 <span id="pb-step-counter" class="step-counter">Step 0 / 0</span>
-                <button id="pb-next" class="btn btn-secondary" title="Next Step">→</button>
+                <button id="pb-next" class="hist-btn" type="button" title="Next step" aria-label="Next step">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
             </div>
 
             <div class="playbook-controls">
-                <button id="pb-autoplay" class="btn btn-primary btn-sm" style="flex:1;">Auto Play</button>
-                <button id="pb-practice" class="btn btn-accent btn-sm" style="flex:1;">Practice Mode</button>
+                <button id="pb-autoplay" class="btn btn-primary btn-sm" type="button">Auto Play</button>
+                <button id="pb-practice" class="btn btn-secondary btn-sm" type="button">Practice Mode</button>
             </div>
 
             <div class="playbook-status-msg" id="pb-practice-status">
-                Click 'Practice' to try the moves yourself!
+                Click 'Practice Mode' to try the moves yourself.
             </div>
-            
+
             <!-- Midgame Strategy Card -->
             <div id="pb-midgame-card" class="midgame-card">
-                <h4>Midgame Plan & Execution</h4>
+                <h4>Midgame Plan</h4>
                 <p id="pb-midgame-plan" class="midgame-plan-text"></p>
                 <h5>Key Takeaways</h5>
                 <ul id="pb-midgame-takeaways" class="midgame-takeaways-list"></ul>
             </div>
         </div>
 
-        <div class="playbook-empty-state" id="playbook-empty" style="margin-top: 20px;">
-            <div class="info-icon">💡</div>
-            <p>Select an opening line above to display step-by-step instructions and practice optimal moves.</p>
+        <div class="playbook-empty-state" id="playbook-empty">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path>
+                <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            <p>Select an opening line above to step through variations and practice key moves.</p>
         </div>
     </div>
 </div>

@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { state, isSandboxSetup, isAITurn } from './state.js';
 import { playSound } from './sfx.js';
 import { getPawnNotation, getWallNotation, formatMoveNotation } from './notation.js';
 import { makeAIMove, resetMCTSTree } from './ai.js';
@@ -9,7 +9,7 @@ import { updateUI, logAction, analyzePlacedWallEfficiency, hideWallAnalyzer, cle
 import { clearHints } from './ui-hints.js';
 import { clearCustomArrows } from './board-arrows.js';
 
-import { getValidPawnMoves, findShortestPath } from './engine.js';
+import { getValidPawnMoves, findShortestPath, validateWallPlacement } from './engine.js';
 import { parseNotation } from './notation.js';
 import { captureStateSnapshot, analyzeMoveQuality } from './move-analysis.js';
 import { jumpToHistoryState, stepHistory } from './history-navigation.js';
@@ -125,35 +125,28 @@ export function executeWallPlacement(x, y, wallType) {
     handlePostTurn();
 }
 
-// Trigger AI if in vs-AI mode
+// Trigger AI if in vs-AI mode (including sandbox played vs AI)
 export function handlePostTurn() {
     if (state.p1Pos.y === 8 || state.p2Pos.y === 0) {
         return;
     }
     if (state.gameMode === 'sandbox' && state.activePlaybook && state.playbookPracticeMode) {
         verifyPlaybookPracticeMove();
-    } else if (state.gameMode === 'ai') {
-        const isAITurn = (state.turn === 1 && state.aiSettings.color === 'p1') || 
-                        (state.turn === 2 && state.aiSettings.color === 'p2');
-        if (isAITurn) {
-            makeAIMove(executePawnMove, executeWallPlacement);
-        }
+    } else if (isAITurn()) {
+        makeAIMove(executePawnMove, executeWallPlacement);
     }
 }
 
 // Undo Move logic
 export function undoMove() {
+    if (isSandboxSetup()) return;
     if (state.history.length === 0) return;
 
     state.history.pop();
     jumpToHistoryState(state.history.length);
 
-    if (state.gameMode === 'ai' && state.history.length > 0) {
-        const isAITurnNow = (state.turn === 1 && state.aiSettings.color === 'p1') || 
-                            (state.turn === 2 && state.aiSettings.color === 'p2');
-        if (isAITurnNow) {
-            undoMove();
-        }
+    if (isAITurn() && state.history.length > 0) {
+        undoMove();
     }
 }
 
@@ -161,14 +154,26 @@ export function undoMove() {
 export function resetBoardState() {
     resetMCTSTree();
     resetWorkerMCTS();
-    state.p1Pos = { x: 4, y: 0 };
-    state.p2Pos = { x: 4, y: 8 };
-    state.p1Walls = 10;
-    state.p2Walls = 10;
-    state.hWalls.clear();
-    state.vWalls.clear();
-    state.turn = 1;
-    state.interactionMode = 'move';
+    if (state.initialSnapshot) {
+        const snap = state.initialSnapshot;
+        state.p1Pos = { ...snap.p1Pos };
+        state.p2Pos = { ...snap.p2Pos };
+        state.p1Walls = snap.p1Walls;
+        state.p2Walls = snap.p2Walls;
+        state.hWalls = new Map(snap.hWalls);
+        state.vWalls = new Map(snap.vWalls);
+        state.turn = snap.turn;
+    } else {
+        state.p1Pos = { x: 4, y: 0 };
+        state.p2Pos = { x: 4, y: 8 };
+        state.p1Walls = 10;
+        state.p2Walls = 10;
+        state.hWalls.clear();
+        state.vWalls.clear();
+        state.turn = 1;
+    }
+    state.interactionMode = isSandboxSetup() ? 'setup-p1' : 'move';
+    state.setupError = '';
     state.history = [];
     state.historyIndex = 0;
     state.lastMoveQuality = null;
@@ -187,6 +192,9 @@ export function resetBoardState() {
 // Reset Game flow
 export function resetGame() {
     clearLogs();
+    if (isSandboxSetup()) {
+        state.initialSnapshot = null;
+    }
     resetBoardState();
     
     if (state.activePlaybook) {
@@ -196,18 +204,25 @@ export function resetGame() {
     
     updateUI();
     
-    if (state.gameMode === 'ai' && state.aiSettings.color === 'p1') {
+    if (isAITurn()) {
         makeAIMove(executePawnMove, executeWallPlacement);
     }
 }
 
 // Set active Game Mode
-export function setGameMode(mode) {
+export function setGameMode(mode, options = {}) {
     state.gameMode = mode;
-    
-    const badge = document.getElementById('hud-mode');
-    if (badge) {
-        badge.textContent = `Mode: ${mode === 'sandbox' ? 'Sandbox' : mode === 'pvp' ? 'Pass & Play' : 'Vs AI'}`;
+    state.initialSnapshot = null;
+    state.setupError = '';
+
+    if (mode === 'sandbox') {
+        state.sandboxPhase = options.startInPlay ? 'play' : 'setup';
+        if (!options.startInPlay) {
+            state.sandboxOpponent = 'local';
+            state.setupWallOwner = 1;
+        }
+    } else {
+        state.sandboxPhase = 'play';
     }
     
     document.querySelectorAll('.mode-btn').forEach(btn => {
@@ -221,14 +236,250 @@ export function setGameMode(mode) {
         if (mode === 'ai') aiPanel.classList.remove('hidden');
         else aiPanel.classList.add('hidden');
     }
-    
-    logAction(`Game mode changed to ${badge ? badge.textContent.split(': ')[1] : mode}.`, "system");
+
+    const modeLabel = mode === 'sandbox'
+        ? (state.sandboxPhase === 'setup' ? 'Sandbox · Setup' : 'Sandbox')
+        : mode === 'pvp'
+            ? 'Pass & Play'
+            : 'Vs AI';
+    logAction(`Game mode changed to ${modeLabel}.`, "system");
     
     if (mode !== 'sandbox') {
         exitPlaybookMode();
     }
     
     resetGame();
+}
+
+// --- SANDBOX SCENARIO SETUP ACTIONS ---
+
+export function validateSetupPawnPosition(player, x, y) {
+    if (x < 0 || x > 8 || y < 0 || y > 8) {
+        return { valid: false, reason: 'Out of bounds.' };
+    }
+    const other = player === 1 ? state.p2Pos : state.p1Pos;
+    if (x === other.x && y === other.y) {
+        return { valid: false, reason: 'Cannot place both pawns on the same square.' };
+    }
+    const goalY = player === 1 ? 8 : 0;
+    if (y === goalY) {
+        return { valid: false, reason: `Player ${player} cannot start on their goal row.` };
+    }
+    const path = findShortestPath(x, y, goalY, state.hWalls, state.vWalls);
+    if (!path) {
+        return { valid: false, reason: `Player ${player} has no path to their goal from there.` };
+    }
+    return { valid: true, reason: '' };
+}
+
+export function tryMoveSetupPawn(player, x, y) {
+    if (!isSandboxSetup()) return false;
+    const check = validateSetupPawnPosition(player, x, y);
+    if (!check.valid) {
+        state.setupError = check.reason;
+        playSound('error');
+        updateUI();
+        return false;
+    }
+
+    if (player === 1) state.p1Pos = { x, y };
+    else state.p2Pos = { x, y };
+
+    state.setupError = '';
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+    clearCustomArrows();
+    playSound('move');
+    updatePawnPositions();
+    updateUI();
+    return true;
+}
+
+export function toggleSetupWall(x, y, wallType) {
+    if (!isSandboxSetup()) return false;
+    const key = `${x},${y}`;
+    const map = wallType === 'h' ? state.hWalls : state.vWalls;
+
+    if (map.has(key)) {
+        map.delete(key);
+        state.setupError = '';
+        state.previousPrecomputedEvaluations = null;
+        state.precomputedEvaluations = null;
+        clearCustomArrows();
+        playSound('move');
+        renderPlacedWalls();
+        updateUI();
+        return true;
+    }
+
+    const isValid = validateWallPlacement(x, y, wallType, state.p1Pos, state.p2Pos, state.hWalls, state.vWalls);
+    if (!isValid) {
+        state.setupError = 'Wall overlaps another wall or blocks a player\'s path.';
+        playSound('error');
+        updateUI();
+        return false;
+    }
+
+    map.set(key, state.setupWallOwner);
+    state.setupError = '';
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+    clearCustomArrows();
+    playSound('wall');
+    renderPlacedWalls();
+    updateUI();
+    return true;
+}
+
+export function removeSetupWall(x, y, wallType) {
+    if (!isSandboxSetup()) return false;
+    const key = `${x},${y}`;
+    const map = wallType === 'h' ? state.hWalls : state.vWalls;
+    if (!map.has(key)) return false;
+
+    map.delete(key);
+    state.setupError = '';
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+    clearCustomArrows();
+    playSound('move');
+    renderPlacedWalls();
+    updateUI();
+    return true;
+}
+
+export function clearSetupWalls() {
+    if (!isSandboxSetup()) return;
+    if (state.hWalls.size === 0 && state.vWalls.size === 0) return;
+
+    state.hWalls.clear();
+    state.vWalls.clear();
+    state.setupError = '';
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+    clearCustomArrows();
+    playSound('move');
+    renderPlacedWalls();
+    updateUI();
+}
+
+export function setSandboxWallCount(player, value) {
+    if (!isSandboxSetup()) return;
+    const parsed = parseInt(value, 10);
+    if (Number.isNaN(parsed)) return;
+    const clamped = Math.max(0, Math.min(10, parsed));
+    if (player === 1) state.p1Walls = clamped;
+    else if (player === 2) state.p2Walls = clamped;
+    else {
+        state.p1Walls = clamped;
+        state.p2Walls = clamped;
+    }
+    state.setupError = '';
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+    updateUI();
+}
+
+export function setSandboxFirstTurn(turn) {
+    if (!isSandboxSetup()) return;
+    state.turn = turn === 2 ? 2 : 1;
+    state.setupError = '';
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+    updateUI();
+}
+
+export function setSandboxWallOwner(owner) {
+    if (!isSandboxSetup()) return;
+    state.setupWallOwner = owner === 2 ? 2 : 1;
+    updateUI();
+}
+
+export function setSandboxOpponent(opponent) {
+    state.sandboxOpponent = opponent === 'ai' ? 'ai' : 'local';
+    state.setupError = '';
+    updateUI();
+}
+
+export function startSandboxGame() {
+    if (state.gameMode !== 'sandbox' || state.sandboxPhase !== 'setup') return false;
+
+    const p1Check = validateSetupPawnPosition(1, state.p1Pos.x, state.p1Pos.y);
+    if (!p1Check.valid) {
+        state.setupError = p1Check.reason;
+        playSound('error');
+        updateUI();
+        return false;
+    }
+    const p2Check = validateSetupPawnPosition(2, state.p2Pos.x, state.p2Pos.y);
+    if (!p2Check.valid) {
+        state.setupError = p2Check.reason;
+        playSound('error');
+        updateUI();
+        return false;
+    }
+
+    state.setupError = '';
+    state.initialSnapshot = captureStateSnapshot();
+    state.sandboxPhase = 'play';
+    state.interactionMode = 'move';
+    state.history = [];
+    state.historyIndex = 0;
+    state.lastMoveQuality = null;
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+
+    resetMCTSTree();
+    resetWorkerMCTS();
+    clearHints();
+    clearCustomArrows();
+    hideWallAnalyzer();
+
+    updatePawnPositions();
+    renderPlacedWalls();
+    updateUI();
+    renderMatchHistoryUI();
+
+    if (isAITurn()) {
+        makeAIMove(executePawnMove, executeWallPlacement);
+    }
+    return true;
+}
+
+export function editSandboxBoard() {
+    if (state.gameMode !== 'sandbox') return;
+    state.sandboxPhase = 'setup';
+    state.interactionMode = 'setup-p1';
+    state.setupError = '';
+    state.history = [];
+    state.historyIndex = 0;
+    state.lastMoveQuality = null;
+    state.previousPrecomputedEvaluations = null;
+    state.precomputedEvaluations = null;
+
+    resetMCTSTree();
+    resetWorkerMCTS();
+    clearHints();
+    clearCustomArrows();
+    hideWallAnalyzer();
+
+    updatePawnPositions();
+    renderPlacedWalls();
+    updateUI();
+    renderMatchHistoryUI();
+}
+
+export function resetSandboxToDefault() {
+    if (state.gameMode !== 'sandbox') return;
+    state.initialSnapshot = null;
+    state.sandboxPhase = 'setup';
+    state.setupError = '';
+    resetBoardState();
+    updateUI();
+}
+
+if (typeof window !== 'undefined') {
+    window.resetGameCallback = resetGame;
 }
 
 function normalizeMoveData(item) {
@@ -293,6 +544,11 @@ export function importGameFromJSON(parsedData) {
         throw new Error("No moves found in the provided JSON data.");
     }
 
+    if (state.gameMode === 'sandbox') {
+        state.sandboxPhase = 'play';
+        state.sandboxOpponent = 'local';
+    }
+    state.initialSnapshot = null;
     resetBoardState();
 
     for (let i = 0; i < movesList.length; i++) {

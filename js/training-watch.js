@@ -152,8 +152,9 @@ export function showTrainingWatch() {
     state.hintOn = false;
     const hintBtn = document.getElementById('btn-hint');
     if (hintBtn) {
-        hintBtn.textContent = 'Hint: Off';
-        hintBtn.className = 'btn btn-secondary btn-sm';
+        const hintLabel = hintBtn.querySelector('.hint-btn-label') || hintBtn;
+        hintLabel.textContent = 'Hint: Off';
+        hintBtn.className = 'btn btn-secondary btn-sm icon-btn';
     }
 
     document.getElementById('training-watch-overlay')?.classList.remove('hidden');
