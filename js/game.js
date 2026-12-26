@@ -58,7 +58,6 @@ export function executePawnMove(x, y) {
     clearCustomArrows();
     hideWallAnalyzer();
 
-    logAction(`Player ${player}: Pawn moved to ${getPawnNotation(x, y)}`, `p${player}`);
     playSound('move');
 
     state.turn = state.turn === 1 ? 2 : 1;
@@ -114,7 +113,6 @@ export function executeWallPlacement(x, y, wallType) {
     clearHints();
     clearCustomArrows();
 
-    logAction(`Player ${player}: Placed wall at ${getWallNotation(x, y, wallType)}`, `p${player}`);
     playSound('wall');
 
     state.turn = state.turn === 1 ? 2 : 1;
@@ -664,5 +662,4 @@ export function importGameFromJSON(parsedData) {
     updatePawnPositions();
     updateUI();
     renderMatchHistoryUI();
-    logAction(`Game successfully imported (${state.history.length} moves loaded for analysis).`, 'system');
 }

@@ -1,6 +1,8 @@
 import { state } from './state.js';
 
 let historyJumpCallback = null;
+let lastScrolledHistoryIndex = -1;
+let lastScrolledHistoryLength = -1;
 
 export function setHistoryJumpCallback(cb) {
     historyJumpCallback = cb;
@@ -29,6 +31,8 @@ export function renderMatchHistoryUI() {
     if (state.history.length === 0) {
         logsContainer.innerHTML = '<div class="muted">No moves recorded yet.</div>';
         if (blunderDetailEl) blunderDetailEl.classList.add('hidden');
+        lastScrolledHistoryIndex = 0;
+        lastScrolledHistoryLength = 0;
         return;
     }
 
@@ -89,7 +93,9 @@ export function renderMatchHistoryUI() {
         `;
     });
 
+    const prevScrollTop = logsContainer.scrollTop;
     logsContainer.innerHTML = html;
+    logsContainer.scrollTop = prevScrollTop;
 
     logsContainer.querySelectorAll('.hist-move-item').forEach(el => {
         el.addEventListener('click', () => {
@@ -99,11 +105,6 @@ export function renderMatchHistoryUI() {
             }
         });
     });
-
-    const activeEl = logsContainer.querySelector('.hist-move-item.active');
-    if (activeEl) {
-        activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
 
     if (blunderDetailEl) {
         const currentItem = state.historyIndex > 0 ? state.history[state.historyIndex - 1] : null;
@@ -141,6 +142,30 @@ export function renderMatchHistoryUI() {
             blunderDetailEl.classList.add('hidden');
         }
     }
+
+    // Scroll only the move list container, never the page viewport.
+    const activeEl = logsContainer.querySelector('.hist-move-item.active');
+    const selectionChanged =
+        state.historyIndex !== lastScrolledHistoryIndex ||
+        state.history.length !== lastScrolledHistoryLength;
+    if (activeEl && selectionChanged) {
+        const containerRect = logsContainer.getBoundingClientRect();
+        if (containerRect.height > 0) {
+            const itemRect = activeEl.getBoundingClientRect();
+            const visibleTop = containerRect.top + logsContainer.clientTop;
+            const visibleBottom = visibleTop + logsContainer.clientHeight;
+            if (itemRect.top < visibleTop) {
+                logsContainer.scrollTop -= (visibleTop - itemRect.top);
+            } else if (itemRect.bottom > visibleBottom) {
+                logsContainer.scrollTop += (itemRect.bottom - visibleBottom);
+            }
+            lastScrolledHistoryIndex = state.historyIndex;
+            lastScrolledHistoryLength = state.history.length;
+        }
+    } else if (!activeEl) {
+        lastScrolledHistoryIndex = state.historyIndex;
+        lastScrolledHistoryLength = state.history.length;
+    }
 }
 
 export function logAction(text, type) {
@@ -152,6 +177,8 @@ export function clearLogs() {
     if (logsContainer) {
         logsContainer.innerHTML = '';
     }
+    lastScrolledHistoryIndex = -1;
+    lastScrolledHistoryLength = -1;
 }
 
 export function removeLastLog() {

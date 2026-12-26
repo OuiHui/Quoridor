@@ -202,6 +202,13 @@ export function toggleCustomSketchWall(x, y, type, color = 'orange') {
 }
 
 export function clearCustomArrows() {
+    if (
+        overlayState.customArrows.length === 0 &&
+        overlayState.customHighlights.length === 0 &&
+        overlayState.customSketchWalls.length === 0
+    ) {
+        return;
+    }
     overlayState.customArrows = [];
     overlayState.customHighlights = [];
     overlayState.customSketchWalls = [];
@@ -306,6 +313,7 @@ function compressPathToContinuousArrows(path, color) {
 
 export function setShortestPathArrows(p1Path, p2Path) {
     if (!state.showPaths) {
+        if (overlayState.pathArrows.length === 0 && overlayState.presetStepSketchWalls.length === 0) return;
         overlayState.pathArrows = [];
     } else {
         const p1Arrows = compressPathToContinuousArrows(p1Path, 'green');
