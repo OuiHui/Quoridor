@@ -32,6 +32,17 @@ export const state = {
     playbookStep: 0,
     playbookPracticeMode: false,
     playbookAutoplayTimer: null,
+
+    // Tactical Puzzles State
+    activePuzzle: null,
+    puzzleIndex: 0,
+    puzzleFilter: 'all',
+    puzzleStatus: 'unsolved', // 'unsolved', 'wrong', 'solved', 'revealed'
+    puzzleHintLevel: 0, // 0 = none, 1 = concept clue, 2 = move-type clue
+    puzzleAttempts: 0,
+    puzzleWrongMove: '',
+    puzzleLocked: false,
+    puzzleRevertTimer: null,
     
     // Path display state
     showPaths: false,
@@ -51,12 +62,16 @@ export const state = {
     previousPrecomputedEvaluations: null
 };
 
+export function isPuzzleActive() {
+    return state.activePuzzle !== null;
+}
+
 export function isSandboxSetup() {
-    return state.gameMode === 'sandbox' && state.sandboxPhase === 'setup' && !state.activePlaybook;
+    return state.gameMode === 'sandbox' && state.sandboxPhase === 'setup' && !state.activePlaybook && !state.activePuzzle;
 }
 
 export function isAITurn() {
-    if (isSandboxSetup()) return false;
+    if (isSandboxSetup() || state.activePuzzle) return false;
     const playingAI = state.gameMode === 'ai' ||
         (state.gameMode === 'sandbox' && state.sandboxPhase === 'play' && state.sandboxOpponent === 'ai');
     if (!playingAI) return false;

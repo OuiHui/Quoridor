@@ -17,6 +17,7 @@ import { renderBoard, updatePawnPositions, renderPlacedWalls } from './js/ui-boa
 import { updateUI, logAction, clearLogs } from './js/ui-diagnostics.js';
 import { initTrainingWatch, showTrainingWatch } from './js/training-watch.js';
 import { initPlaybook } from './js/playbook.js';
+import { initPuzzles } from './js/puzzles.js';
 import { loadONNXModel } from './js/model-loader.js';
 import { initUIEvents, toggleHintMode, setInteractionMode } from './js/ui-events.js';
 import { initKeyboardControls } from './js/keyboard-controls.js';
@@ -43,6 +44,7 @@ import {
     setGameMode,
     jumpToHistoryState
 } from './js/game.js';
+import { renderMatchHistoryUI } from './js/ui-history.js';
 
 function injectTemplates() {
     const headerEl = document.querySelector('.app-header');
@@ -101,7 +103,7 @@ function init() {
         clearArrowsBtn.addEventListener('click', clearCustomArrows);
     }
 
-    initPlaybook({
+    const boardActions = {
         executePawnMove,
         executeWallPlacement,
         undoMove,
@@ -112,8 +114,11 @@ function init() {
         updatePawnPositions,
         logAction,
         clearLogs,
-        jumpToHistoryState
-    });
+        jumpToHistoryState,
+        renderMatchHistoryUI
+    };
+    initPlaybook(boardActions);
+    initPuzzles(boardActions);
 
     initUIEvents();
     initKeyboardControls({ toggleHintMode, setInteractionMode });

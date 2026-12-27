@@ -181,9 +181,18 @@ export function getWallFromEdge(e, x, y, edgeType) {
     }
 }
 
+function isPuzzleInputBlocked() {
+    return Boolean(state.activePuzzle) && (
+        state.puzzleLocked ||
+        state.puzzleStatus === 'solved' ||
+        state.puzzleStatus === 'revealed'
+    );
+}
+
 export function handleCellClick(x, y) {
     if (state.trainingWatchActive || draggingPawn) return;
     if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
+    if (isPuzzleInputBlocked()) return;
 
     if (isSandboxSetup()) {
         if (state.interactionMode === 'setup-p1' || state.interactionMode === 'setup-p2') {
@@ -237,6 +246,7 @@ function showWallPreview(wx, wy, type) {
 export function handleEdgeMouseMove(e, x, y, edgeType) {
     if (state.trainingWatchActive || draggingPawn) return;
     if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
+    if (isPuzzleInputBlocked()) return;
     if (isAITurn()) return;
 
     if (state.interactionMode !== 'wall-h' && state.interactionMode !== 'wall-v') return;
@@ -261,6 +271,7 @@ export function handleEdgeMouseLeave(e, x, y, edgeType) {
 export function handleEdgeClick(e, x, y, edgeType) {
     if (state.trainingWatchActive || draggingPawn) return;
     if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
+    if (isPuzzleInputBlocked()) return;
     if (isAITurn()) return;
 
     if (state.interactionMode !== 'wall-h' && state.interactionMode !== 'wall-v') return;
@@ -294,6 +305,7 @@ export function handleEdgeClick(e, x, y, edgeType) {
 export function handleJointMouseMove(e, x, y) {
     if (state.trainingWatchActive || draggingPawn) return;
     if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
+    if (isPuzzleInputBlocked()) return;
     if (isAITurn()) return;
 
     if (state.interactionMode !== 'wall-h' && state.interactionMode !== 'wall-v') return;
@@ -316,6 +328,7 @@ export function handleJointMouseLeave(e, x, y) {
 export function handleJointClick(e, x, y) {
     if (state.trainingWatchActive || draggingPawn) return;
     if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
+    if (isPuzzleInputBlocked()) return;
     if (isAITurn()) return;
 
     if (state.interactionMode !== 'wall-h' && state.interactionMode !== 'wall-v') return;

@@ -145,6 +145,22 @@ export function updateEvalBar() {
         }
         return;
     }
+    if (state.activePuzzle && state.puzzleStatus !== 'solved' && state.puzzleStatus !== 'revealed') {
+        const fillEl = document.getElementById('eval-bar-fill');
+        const valEl = document.getElementById('eval-score-value');
+        const bubbleEl = document.getElementById('eval-score-bubble');
+        const unitEl = document.querySelector('.eval-score-unit');
+        const badgeEl = document.getElementById('eval-move-badge');
+        if (fillEl) fillEl.style.height = '50%';
+        if (valEl) {
+            valEl.textContent = '?';
+            valEl.style.color = 'var(--color-text-muted)';
+        }
+        if (unitEl) unitEl.style.display = 'none';
+        if (bubbleEl) bubbleEl.classList.remove('loading');
+        if (badgeEl) badgeEl.classList.add('hidden');
+        return;
+    }
     let scoreUpdated = false;
 
     if (state.historyIndex > 0 && state.historyIndex <= state.history.length) {

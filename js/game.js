@@ -4,6 +4,7 @@ import { getPawnNotation, getWallNotation, formatMoveNotation } from './notation
 import { makeAIMove, resetMCTSTree } from './ai.js';
 import { resetWorkerMCTS } from './worker-manager.js';
 import { verifyPlaybookPracticeMove, exitPlaybookMode, updatePlaybookUI } from './playbook.js';
+import { verifyPuzzleMove, exitPuzzleMode, retryCurrentPuzzle } from './puzzles.js';
 import { updatePawnPositions, renderPlacedWalls } from './ui-board.js';
 import { updateUI, logAction, analyzePlacedWallEfficiency, hideWallAnalyzer, clearLogs, renderMatchHistoryUI } from './ui-diagnostics.js';
 import { clearHints } from './ui-hints.js';
@@ -52,7 +53,9 @@ export function executePawnMove(x, y) {
     state.history.push(historyItem);
     state.historyIndex = state.history.length;
 
-    analyzeMoveQuality({ type: 'move', to: { x, y } }, player, historyItem, stateBefore);
+    if (!state.activePuzzle) {
+        analyzeMoveQuality({ type: 'move', to: { x, y } }, player, historyItem, stateBefore);
+    }
 
     clearHints();
     clearCustomArrows();
@@ -108,7 +111,9 @@ export function executeWallPlacement(x, y, wallType) {
     state.history.push(historyItem);
     state.historyIndex = state.history.length;
 
-    analyzeMoveQuality({ type: 'wall', x, y, wallType }, player, historyItem, stateBefore);
+    if (!state.activePuzzle) {
+        analyzeMoveQuality({ type: 'wall', x, y, wallType }, player, historyItem, stateBefore);
+    }
 
     clearHints();
     clearCustomArrows();
@@ -125,6 +130,10 @@ export function executeWallPlacement(x, y, wallType) {
 
 // Trigger AI if in vs-AI mode (including sandbox played vs AI)
 export function handlePostTurn() {
+    if (state.activePuzzle) {
+        verifyPuzzleMove();
+        return;
+    }
     if (state.p1Pos.y === 8 || state.p2Pos.y === 0) {
         return;
     }
@@ -137,7 +146,7 @@ export function handlePostTurn() {
 
 // Undo Move logic
 export function undoMove() {
-    if (isSandboxSetup()) return;
+    if (isSandboxSetup() || state.activePuzzle) return;
     if (state.history.length === 0) return;
 
     state.history.pop();
@@ -189,6 +198,10 @@ export function resetBoardState() {
 
 // Reset Game flow
 export function resetGame() {
+    if (state.activePuzzle) {
+        retryCurrentPuzzle();
+        return;
+    }
     clearLogs();
     if (isSandboxSetup()) {
         state.initialSnapshot = null;
@@ -243,7 +256,10 @@ export function setGameMode(mode, options = {}) {
     logAction(`Game mode changed to ${modeLabel}.`, "system");
     
     if (mode !== 'sandbox') {
+        exitPuzzleMode({ skipReset: true });
         exitPlaybookMode();
+    } else if (!options.startInPlay) {
+        exitPuzzleMode({ skipReset: true });
     }
     
     resetGame();

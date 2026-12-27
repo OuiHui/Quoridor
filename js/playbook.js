@@ -5,15 +5,19 @@ import { PLAYBOOK_DATA } from './playbook-data.js';
 import { captureStateSnapshot } from './move-analysis.js';
 import { setPresetGoalArrows, setStepArrow, setPresetStepArrows, setPresetStepSketchWalls } from './board-arrows.js';
 import { evaluateBoard } from './ai.js';
+import { exitPuzzleMode } from './puzzles.js';
 
 
 let boardActions = null; // Dependency injected board actions from app.js
 
 export function showPlaybookView() {
+    exitPuzzleMode({ keepView: true, skipReset: true });
     const settingsView = document.getElementById('left-panel-settings');
     const playbookView = document.getElementById('left-panel-playbook');
+    const puzzlesView = document.getElementById('left-panel-puzzles');
     const titleEl = document.getElementById('left-panel-header-title');
     if (settingsView) settingsView.classList.add('hidden');
+    if (puzzlesView) puzzlesView.classList.add('hidden');
     if (playbookView) playbookView.classList.remove('hidden');
     if (titleEl) titleEl.textContent = "Opening Playbook";
 }
@@ -21,8 +25,10 @@ export function showPlaybookView() {
 export function showSettingsView() {
     const settingsView = document.getElementById('left-panel-settings');
     const playbookView = document.getElementById('left-panel-playbook');
+    const puzzlesView = document.getElementById('left-panel-puzzles');
     const titleEl = document.getElementById('left-panel-header-title');
     if (playbookView) playbookView.classList.add('hidden');
+    if (puzzlesView) puzzlesView.classList.add('hidden');
     if (settingsView) settingsView.classList.remove('hidden');
     if (titleEl) titleEl.textContent = "Game Settings";
 }

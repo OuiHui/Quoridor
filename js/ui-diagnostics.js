@@ -46,7 +46,21 @@ export function updateActionBarUI() {
 
     const undoBtn = document.getElementById('btn-undo');
     if (undoBtn) {
-        undoBtn.disabled = inSetup || state.history.length === 0 || state.trainingWatchActive;
+        undoBtn.disabled = inSetup || Boolean(state.activePuzzle) || state.history.length === 0 || state.trainingWatchActive;
+    }
+
+    const hintBtn = document.getElementById('btn-hint');
+    if (hintBtn) {
+        const hintLabel = hintBtn.querySelector('.hint-btn-label') || hintBtn;
+        if (state.activePuzzle) {
+            hintLabel.textContent = 'Hint';
+            hintBtn.disabled = state.puzzleLocked || state.puzzleStatus === 'solved' || state.puzzleStatus === 'revealed' || state.puzzleHintLevel >= state.activePuzzle.hints.length;
+            hintBtn.classList.remove('btn-accent', 'btn-gold');
+            hintBtn.classList.add('btn-secondary');
+        } else {
+            hintLabel.textContent = state.hintOn ? 'Hint: On' : 'Hint: Off';
+            hintBtn.disabled = state.trainingWatchActive;
+        }
     }
 
     if (inSetup) {
@@ -98,7 +112,12 @@ export function updateActionBarUI() {
 
     const aiTurn = isAITurn();
     const isPlaybookViewing = state.activePlaybook !== null && !state.playbookPracticeMode;
-    const isLocked = aiTurn || isPlaybookViewing || state.trainingWatchActive;
+    const isPuzzleLocked = state.activePuzzle !== null && (
+        state.puzzleLocked ||
+        state.puzzleStatus === 'solved' ||
+        state.puzzleStatus === 'revealed'
+    );
+    const isLocked = aiTurn || isPlaybookViewing || isPuzzleLocked || state.trainingWatchActive;
 
     btnMove.disabled = isLocked;
     btnWallH.disabled = isLocked || (wallsLeft <= 0);
@@ -108,7 +127,9 @@ export function updateActionBarUI() {
 export function updateSandboxPanelUI() {
     const hudMode = document.getElementById('hud-mode');
     if (hudMode) {
-        if (state.gameMode === 'sandbox') {
+        if (state.activePuzzle) {
+            hudMode.textContent = 'Mode: Puzzle';
+        } else if (state.gameMode === 'sandbox') {
             if (state.activePlaybook) {
                 hudMode.textContent = 'Mode: Sandbox · Playbook';
             } else if (state.sandboxPhase === 'setup') {
@@ -128,7 +149,7 @@ export function updateSandboxPanelUI() {
     const sandboxPanel = document.getElementById('sandbox-settings');
     if (!sandboxPanel) return;
 
-    const showSandbox = state.gameMode === 'sandbox' && !state.activePlaybook;
+    const showSandbox = state.gameMode === 'sandbox' && !state.activePlaybook && !state.activePuzzle;
     sandboxPanel.classList.toggle('hidden', !showSandbox);
     if (!showSandbox) return;
 
@@ -301,6 +322,11 @@ export function updateUI() {
 
     const aiTurn = isAITurn();
     const isPlaybookViewing = state.activePlaybook !== null && !state.playbookPracticeMode;
+    const isPuzzleLocked = state.activePuzzle !== null && (
+        state.puzzleLocked ||
+        state.puzzleStatus === 'solved' ||
+        state.puzzleStatus === 'revealed'
+    );
 
     if (inSetup) {
         if (state.interactionMode === 'setup-p1' || state.interactionMode === 'setup-p2') {
@@ -319,7 +345,7 @@ export function updateUI() {
                 }
             }
         }
-    } else if (!aiTurn && !isPlaybookViewing && state.interactionMode === 'move') {
+    } else if (!aiTurn && !isPlaybookViewing && !isPuzzleLocked && state.interactionMode === 'move') {
         const active = state.turn === 1 ? state.p1Pos : state.p2Pos;
         const passive = state.turn === 1 ? state.p2Pos : state.p1Pos;
 
@@ -330,12 +356,12 @@ export function updateUI() {
         });
     }
 
-    if (!inSetup) {
+    if (!inSetup && !state.activePuzzle) {
         checkGameVictory(p1Len, p2Len);
     }
     updateEvalBar();
 
-    if (state.hintOn && !inSetup && !aiTurn && !isPlaybookViewing) {
+    if (state.hintOn && !inSetup && !aiTurn && !isPlaybookViewing && !state.activePuzzle) {
         const turnSnapshot = state.turn;
         const historyIndexSnapshot = state.historyIndex;
 

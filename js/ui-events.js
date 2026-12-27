@@ -3,6 +3,7 @@ import { playSound } from './sfx.js';
 import { updateUI, logAction, setHistoryJumpCallback } from './ui-diagnostics.js';
 import { clearHints } from './ui-hints.js';
 import { showExportModal, showImportModal } from './ui-modal.js';
+import { givePuzzleHint } from './puzzles.js';
 import {
     executeWallPlacement,
     undoMove,
@@ -32,6 +33,10 @@ export function setInteractionMode(mode) {
 
 export function toggleHintMode() {
     if (state.trainingWatchActive) return;
+    if (state.activePuzzle) {
+        givePuzzleHint();
+        return;
+    }
     state.hintOn = !state.hintOn;
     const hintBtn = document.getElementById('btn-hint');
     const hintLabel = hintBtn ? (hintBtn.querySelector('.hint-btn-label') || hintBtn) : null;
@@ -57,7 +62,7 @@ function setupHintWallDelegation() {
     if (!boardEl) return;
 
     boardEl.addEventListener('mousemove', (e) => {
-        if (state.trainingWatchActive || isSandboxSetup()) return;
+        if (state.trainingWatchActive || isSandboxSetup() || state.activePuzzle) return;
         if (e.target.classList.contains('hint-wall')) {
             if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
             const x = parseInt(e.target.dataset.x);
@@ -92,7 +97,7 @@ function setupHintWallDelegation() {
     });
 
     boardEl.addEventListener('click', (e) => {
-        if (state.trainingWatchActive || isSandboxSetup()) return;
+        if (state.trainingWatchActive || isSandboxSetup() || state.activePuzzle) return;
         if (e.target.classList.contains('hint-wall')) {
             if (state.activePlaybook !== null && !state.playbookPracticeMode) return;
             const x = parseInt(e.target.dataset.x);
@@ -225,21 +230,21 @@ export function initUIEvents() {
     if (btnExportState) btnExportState.addEventListener('click', () => showExportModal());
     if (btnImportState) btnImportState.addEventListener('click', () => showImportModal());
     if (btnHistFirst) btnHistFirst.addEventListener('click', () => {
-        if (!isSandboxSetup()) jumpToHistoryState(0);
+        if (!isSandboxSetup() && !state.activePuzzle) jumpToHistoryState(0);
     });
     if (btnHistPrev) btnHistPrev.addEventListener('click', () => {
-        if (!isSandboxSetup()) stepHistory(-1);
+        if (!isSandboxSetup() && !state.activePuzzle) stepHistory(-1);
     });
     if (btnHistNext) btnHistNext.addEventListener('click', () => {
-        if (!isSandboxSetup()) stepHistory(1);
+        if (!isSandboxSetup() && !state.activePuzzle) stepHistory(1);
     });
     if (btnHistLatest) btnHistLatest.addEventListener('click', () => {
-        if (!isSandboxSetup()) jumpToHistoryState(state.history.length);
+        if (!isSandboxSetup() && !state.activePuzzle) jumpToHistoryState(state.history.length);
     });
 
     // Undo & Reset controls
     document.getElementById('btn-undo').addEventListener('click', () => {
-        if (state.trainingWatchActive || isSandboxSetup()) return;
+        if (state.trainingWatchActive || isSandboxSetup() || state.activePuzzle) return;
         undoMove();
     });
     document.getElementById('btn-reset-board').addEventListener('click', () => {

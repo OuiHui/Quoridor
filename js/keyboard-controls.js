@@ -2,6 +2,7 @@ import { state, isSandboxSetup, isAITurn } from './state.js';
 import { validateWallPlacement, getValidPawnMoves } from './engine.js';
 import { executePawnMove, executeWallPlacement, toggleSetupWall, stepHistory } from './game.js';
 import { playbookNextStep, playbookPrevStep } from './playbook.js';
+import { stepPuzzle } from './puzzles.js';
 import { playSound } from './sfx.js';
 import { logAction } from './ui-diagnostics.js';
 
@@ -150,6 +151,26 @@ export function initKeyboardControls({ toggleHintMode, setInteractionMode }) {
         }
 
         const key = e.key.toLowerCase();
+        if (state.activePuzzle) {
+            if (e.key === '[') {
+                stepPuzzle(-1);
+                e.preventDefault();
+                return;
+            }
+            if (e.key === ']') {
+                stepPuzzle(1);
+                e.preventDefault();
+                return;
+            }
+            if (key === 'h') {
+                toggleHintMode();
+                e.preventDefault();
+                return;
+            }
+            if (state.puzzleLocked || state.puzzleStatus === 'solved' || state.puzzleStatus === 'revealed') {
+                return;
+            }
+        }
         const arrowMap = {
             'arrowup': 'w',
             'arrowdown': 's',

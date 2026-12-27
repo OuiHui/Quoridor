@@ -9,7 +9,7 @@
         </button>
     </div>
 </div>
-<div class="collapsed-title" id="pb-collapsed-title">Settings &amp; Playbook</div>
+<div class="collapsed-title" id="pb-collapsed-title">Settings &amp; Study</div>
 <div class="panel-body">
     <!-- VIEW 1: GAME SETTINGS & MODE SELECTION -->
     <div id="left-panel-settings" class="left-panel-view">
@@ -152,24 +152,42 @@
             </div>
         </div>
 
-        <!-- OPENING PLAYBOOK ENTRY -->
+        <!-- STUDY ENTRY BUTTONS -->
         <div class="control-group">
             <h3>Study</h3>
-            <button id="btn-open-playbook" class="btn-playbook-entry" type="button">
-                <span class="entry-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path>
-                        <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path>
+            <div class="study-entries">
+                <button id="btn-open-puzzles" class="btn-playbook-entry btn-puzzles-entry" type="button">
+                    <span class="entry-icon entry-icon-puzzles" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="12" r="5"></circle>
+                            <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"></circle>
+                        </svg>
+                    </span>
+                    <span class="entry-copy">
+                        <span class="entry-title">Tactical Puzzles</span>
+                        <span class="entry-desc">Find the best move in tricky positions</span>
+                    </span>
+                    <svg class="entry-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
                     </svg>
-                </span>
-                <span class="entry-copy">
-                    <span class="entry-title">Opening Playbook</span>
-                    <span class="entry-desc">Step through &amp; drill classic lines</span>
-                </span>
-                <svg class="entry-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                </svg>
-            </button>
+                </button>
+                <button id="btn-open-playbook" class="btn-playbook-entry" type="button">
+                    <span class="entry-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path>
+                            <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path>
+                        </svg>
+                    </span>
+                    <span class="entry-copy">
+                        <span class="entry-title">Opening Playbook</span>
+                        <span class="entry-desc">Step through &amp; drill classic lines</span>
+                    </span>
+                    <svg class="entry-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
         </div>
 
         <!-- COMPACT KEYBOARD SHORTCUTS -->
@@ -268,5 +286,82 @@
             </svg>
             <p>Select an opening line above to step through variations and practice key moves.</p>
         </div>
+    </div>
+
+    <!-- VIEW 3: TACTICAL PUZZLES -->
+    <div id="left-panel-puzzles" class="left-panel-view hidden">
+        <div class="playbook-top-bar">
+            <button id="puzzle-back-to-settings" class="btn btn-secondary btn-sm icon-btn" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>Settings</span>
+            </button>
+            <div class="puzzle-top-meta">
+                <span id="puzzle-streak-badge" class="puzzle-streak-pill hidden">0 streak</span>
+                <span class="mode-indicator puzzle-mode-indicator">Puzzles</span>
+            </div>
+        </div>
+
+        <div class="puzzle-progress-row">
+            <span id="puzzle-solved-count" class="puzzle-solved-count">0 / 14 solved</span>
+            <div class="puzzle-filter-row" role="group" aria-label="Filter puzzles by difficulty">
+                <button type="button" class="preset-chip puzzle-filter-chip active" data-puzzle-filter="all">All</button>
+                <button type="button" class="preset-chip puzzle-filter-chip" data-puzzle-filter="easy">Easy</button>
+                <button type="button" class="preset-chip puzzle-filter-chip" data-puzzle-filter="medium">Med</button>
+                <button type="button" class="preset-chip puzzle-filter-chip" data-puzzle-filter="hard">Hard</button>
+            </div>
+        </div>
+
+        <div class="playbook-selector-wrapper">
+            <label for="puzzle-select">Select puzzle</label>
+            <select id="puzzle-select"></select>
+        </div>
+
+        <div class="playbook-nav">
+            <button id="puzzle-prev" class="hist-btn" type="button" title="Previous puzzle" aria-label="Previous puzzle">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+            </button>
+            <span id="puzzle-counter" class="step-counter">Puzzle 1 / 14</span>
+            <button id="puzzle-next" class="hist-btn" type="button" title="Next puzzle" aria-label="Next puzzle">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+        </div>
+
+        <div class="puzzle-card">
+            <div class="puzzle-badges">
+                <span id="puzzle-difficulty-badge" class="puzzle-badge difficulty-easy">Easy</span>
+                <span id="puzzle-category-badge" class="puzzle-badge category">Winning Jump</span>
+                <span id="puzzle-solved-tag" class="puzzle-badge solved hidden">Solved</span>
+            </div>
+            <h3 id="puzzle-title" class="puzzle-title">Leap to Victory</h3>
+            <span id="puzzle-turn-pill" class="puzzle-turn-pill p1">P1 Blue to move</span>
+            <p id="puzzle-prompt" class="playbook-desc">Find the best move on the board.</p>
+        </div>
+
+        <div id="puzzle-status-msg" class="puzzle-status-msg">
+            Make your best move on the board (pawn or wall).
+        </div>
+
+        <div id="puzzle-hint-box" class="puzzle-hint-box hidden"></div>
+
+        <div id="puzzle-actions-unsolved" class="puzzle-actions">
+            <button id="puzzle-btn-hint" class="btn btn-secondary btn-sm" type="button">Hint</button>
+            <button id="puzzle-btn-reveal" class="btn btn-secondary btn-sm" type="button">Show Solution</button>
+        </div>
+
+        <div id="puzzle-actions-done" class="puzzle-actions-done hidden">
+            <button id="puzzle-btn-next-done" class="btn btn-primary btn-sm puzzle-next-btn" type="button">Next Puzzle</button>
+            <div class="puzzle-actions">
+                <button id="puzzle-btn-retry" class="btn btn-secondary btn-sm" type="button">Retry</button>
+                <button id="puzzle-btn-play-here" class="btn btn-secondary btn-sm" type="button">Play vs AI</button>
+            </div>
+        </div>
+
+        <div id="puzzle-explanation-box" class="midgame-card puzzle-explanation-card hidden"></div>
     </div>
 </div>

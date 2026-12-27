@@ -9,6 +9,7 @@ import { resetWorkerMCTS } from './worker-manager.js';
 import { updatePlaybookUI } from './playbook.js';
 
 export function jumpToHistoryState(targetIndex) {
+    if (state.activePuzzle) return;
     if (targetIndex < 0) targetIndex = 0;
     if (targetIndex > state.history.length) targetIndex = state.history.length;
 

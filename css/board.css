@@ -689,16 +689,28 @@
     box-shadow: none;
 }
 
-/* LOCKED PLAYBOOK STATE */
+/* LOCKED PLAYBOOK / PUZZLE STATE */
 .quoridor-board.playbook-locked .board-cell,
 .quoridor-board.playbook-locked .board-edge,
 .quoridor-board.playbook-locked .board-joint,
-.quoridor-board.playbook-locked .hint-wall {
+.quoridor-board.playbook-locked .hint-wall,
+.quoridor-board.puzzle-locked .board-cell,
+.quoridor-board.puzzle-locked .board-edge,
+.quoridor-board.puzzle-locked .board-joint,
+.quoridor-board.puzzle-locked .hint-wall {
     cursor: not-allowed !important;
 }
 
-.quoridor-board.playbook-locked .board-joint::after {
+.quoridor-board.playbook-locked .board-joint::after,
+.quoridor-board.puzzle-locked .board-joint::after {
     pointer-events: none !important;
+}
+
+/* Subtle puzzle Hint-2 focus square glow */
+.board-cell.puzzle-focus-hint {
+    outline: 2px dashed rgba(207, 165, 74, 0.75);
+    outline-offset: -3px;
+    background: rgba(207, 165, 74, 0.14) !important;
 }
 
 /* ACTION SELECTION BAR — clean segmented control */
